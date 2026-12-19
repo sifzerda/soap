@@ -39,6 +39,7 @@ impl Drop for ScanGuard {
 pub async fn start_scan(
     app: AppHandle,
     scan_type: ScanType,
+    scheduled: Option<bool>,
     custom_path: Option<String>,
     performance: PerformanceMode,
     max_file_size_mb: u64,
@@ -91,7 +92,12 @@ pub async fn start_scan(
         }
         let finished = timestamp();
 
-        let history_error = save_scan(&app, kind, started, finished, &targets, &progress).err();
+        let label = if scheduled.unwrap_or(false) {
+            format!("scheduled {kind}")
+        } else {
+            kind.to_owned()
+        };
+        let history_error = save_scan(&app, &label, started, finished, &targets, &progress).err();
 
         Ok::<ScanResult, String>(ScanResult {
             progress,

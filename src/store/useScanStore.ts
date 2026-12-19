@@ -27,7 +27,7 @@ interface ScanState {
     completedAt: number | null;
 
     chooseFolder: () => Promise<void>;
-    startScan: (type: ScanType) => Promise<void>;
+    startScan: (type: ScanType, schedule?: { path: string }) => Promise<void>;
     pauseScan: () => Promise<void>;
     resumeScan: () => Promise<void>;
     cancelScan: () => Promise<void>;
@@ -71,8 +71,9 @@ const useScanStore = create<ScanState>((set, get) => ({
 
     /* -------------------- START SCAN -------------------- */
 
-    startScan: async (type) => {
-        const { status, customPath } = get();
+    startScan: async (type, schedule) => {
+        const { status } = get();
+        const customPath = schedule ? schedule.path : get().customPath;
         const { performance, maxFileSizeMb, enableClamAV } = useSettingsStore.getState();
         const yara = useYaraStore.getState();
 
@@ -115,6 +116,7 @@ const useScanStore = create<ScanState>((set, get) => ({
         try {
             const result = await invoke<ScanResult>("start_scan", {
                 scanType: type,
+                scheduled: !!schedule,
                 customPath: type === "custom" ? customPath : null,
                 performance,
                 maxFileSizeMb,

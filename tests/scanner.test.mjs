@@ -83,3 +83,56 @@ test("failure retries back off and never exceed 24 hours", () => {
     assert.equal(retryTime(0, 50), 24 * hour);
     assert.equal(nextCheck(6, 10, 24 * hour), 24 * hour);
 });
+
+import { dueRun, nextRun, validPlan, samePlan } from "../src/utils/scanSchedule.ts";
+
+const local = (day, hour, minute = 0) => new Date(2026, 11, day, hour, minute).getTime();
+const daily = { id: "a", enabled: true, type: "quick", path: "", time: "09:00", day: -1, cursor: local(1, 8) };
+
+test("new schedules never backfill before creation or re-enabling", () => {
+    const row = { ...daily, cursor: local(1, 10) };
+    assert.equal(nextRun(row), local(2, 9));
+    assert.equal(dueRun([row], local(1, 11), false), null);
+});
+
+test("a restart catches only the latest missed day and persists its claim", () => {
+    const due = dueRun([daily], local(12, 10), false);
+    assert.equal(due.slot, local(12, 9));
+    const saved = JSON.parse(JSON.stringify({ ...daily, cursor: due.slot }));
+    assert.equal(dueRun([saved], local(12, 11), false), null);
+    assert.equal(nextRun(saved), local(13, 9));
+});
+
+test("weekly schedules cross year boundaries", () => {
+    const row = { ...daily, day: 5, cursor: local(25, 10) };
+    assert.equal(nextRun(row), new Date(2027, 0, 1, 9).getTime());
+    assert.equal(dueRun([row], local(31, 23), false), null);
+});
+
+test("busy and disabled schedules defer or skip execution", () => {
+    assert.equal(dueRun([daily], local(1, 9), true), null);
+    assert.equal(dueRun([{ ...daily, enabled: false }], local(1, 9), false), null);
+    assert.equal(dueRun([daily], local(1, 9), false).slot, local(1, 9));
+});
+
+test("multiple due jobs are ordered by scheduled time", () => {
+    const earlier = { ...daily, id: "b", time: "08:30" };
+    assert.equal(dueRun([daily, earlier], local(1, 10), false).row.id, "b");
+});
+
+test("reject invalid times and missing folders, detect duplicate folder plans", () => {
+    const custom = { ...daily, type: "custom" };
+    assert.equal(validPlan(custom), false);
+    assert.equal(validPlan({ ...daily, time: "24:30" }), false);
+    assert.equal(validPlan({ ...daily, day: 7 }), false);
+    assert.equal(samePlan({ ...custom, path: "C:/Demo" }, { ...custom, path: "c:/demo" }), true);
+});
+
+test("calendar scheduling keeps local time across daylight saving changes", () => {
+    for (const month of [3, 9]) {
+        const cursor = new Date(2026, month, month === 3 ? 4 : 3, 9);
+        const next = new Date(nextRun({ ...daily, cursor: cursor.getTime() }));
+        assert.equal(next.getHours(), 9);
+        assert.equal(next.getDate(), cursor.getDate() + 1);
+    }
+});

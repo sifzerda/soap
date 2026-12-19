@@ -1,3 +1,4 @@
+import ScheduleSettings from "../components/settings/ScheduleSettings";
 import YaraSettings from "../components/settings/YaraSettings";
 import DefinitionSettings from "../components/settings/DefinitionSettings";
 // src/pages/Settings.tsx
@@ -15,6 +16,7 @@ export default function Settings() {
 
     return (
         <div className="space-y-6">
+            <ScheduleSettings />
             <DefinitionSettings />
             <ClamAVSettings />
             <YaraSettings />

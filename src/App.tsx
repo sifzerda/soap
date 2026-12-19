@@ -1,3 +1,4 @@
+import { initialiseSchedules } from "./store/useSchedules";
 import { scheduleDefinitions } from "./store/useDefinitions";
 import { useEffect } from "react";
 import { initialiseEngine } from "./store/useEngine";
@@ -33,6 +34,7 @@ const PAGES: Record<Page, ComponentType> = {
 export default function App() {
     useEffect(initialiseEngine, []);
     useEffect(scheduleDefinitions, []);
+    useEffect(initialiseSchedules, []);
     const activePage = useAppStore((state) => state.activePage);
     const ActivePage = PAGES[activePage];
 
