@@ -1,3 +1,5 @@
+import EngineControls from "./EngineControls";
+import useEngine from "../../store/useEngine";
 import useSettingsStore from "../../store/useSettingsStore";
 // src/components/settings/ClamAVSettings.tsx
 
@@ -29,6 +31,7 @@ export default function ClamAVSettings() {
     }, [refreshStatus]);
 
     const running = status?.running;
+    const manual = useEngine((s) => s.mode === "manual");
 
     const information = [
         {
@@ -79,11 +82,11 @@ export default function ClamAVSettings() {
                         <p className={`mt-1 text-xs ${
                             running ? "text-emerald-400" : "text-amber-400"
                         }`}>
-                            {loading
+                            {loading && !status
                                 ? "Checking engine..."
                                 : running
                                     ? "Engine connected"
-                                    : "Engine unavailable"}
+                                    : status?.starting ? "Starting engine" : "Not connected"}
                         </p>
                     </div>
                 </div>
@@ -102,6 +105,7 @@ export default function ClamAVSettings() {
                 </button>
             </div>
 
+            <EngineControls />
             <div className="divide-y divide-border">
                 {information.map(({ label, value, icon: Icon }) => (
                     <div
@@ -120,7 +124,7 @@ export default function ClamAVSettings() {
                 ))}
             </div>
 
-            {(error || status?.error) && (
+            {(error || (status?.error && status.managedPid && !status.starting)) && (
                 <div className="selectable mt-4 rounded-lg border border-amber-400/20 bg-amber-400/5 p-4 text-xs leading-5 text-amber-400">
                     {error || status?.error}
                 </div>
@@ -133,7 +137,7 @@ export default function ClamAVSettings() {
                 </span>
                 <input type="checkbox" className="size-5 accent-cyan-400" checked={enabled} onChange={(event) => toggle(event.target.checked)} />
             </label>
-            {enabled && !running && !loading && <p className="mt-3 text-sm text-amber-400">Only hash matching will run while ClamAV is unavailable.</p>}
+            {enabled && manual && !running && !loading && <p className="mt-3 text-sm text-amber-400">Only hash matching will run while ClamAV is unavailable.</p>}
         </Panel>
     );
 }

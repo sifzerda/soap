@@ -1,3 +1,6 @@
+import useYaraStore from "./useYaraStore";
+import useEngine from "./useEngine";
+import useClamAVStore from "./useClamAVStore";
 // src/store/useScanStore.ts
 
 import { create } from "zustand";
@@ -71,6 +74,7 @@ const useScanStore = create<ScanState>((set, get) => ({
     startScan: async (type) => {
         const { status, customPath } = get();
         const { performance, maxFileSizeMb, enableClamAV } = useSettingsStore.getState();
+        const yara = useYaraStore.getState();
 
         if (status === "scanning" || status === "paused") return;
 
@@ -115,11 +119,14 @@ const useScanStore = create<ScanState>((set, get) => ({
                 performance,
                 maxFileSizeMb,
                 enableClamav: enableClamAV,
+                autoStart: useEngine.getState().mode !== "manual",
+                yaraSource: yara.enabled ? (yara.custom ? yara.source : "") : null,
                 onProgress: channel,
             });
 
             if (id !== scanId) return;
 
+            void useClamAVStore.getState().refreshStatus();
             /* -------------------- SCAN COMPLETED -------------------- */
 
             set({

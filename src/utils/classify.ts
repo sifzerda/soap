@@ -13,7 +13,8 @@ const rules: [string, RegExp][] = [
 
 export function classify(item: Detection): string {
     if (item.category === "test") return "Test file";
-    const tokens = item.name.toLowerCase().split(/[^a-z0-9]+/);
+    if (item.source === "YARA-X") return "Local rule match";
+    const tokens = evidence(item).filter(([source]) => source !== "YARA-X").map(([, name]) => name).join(" ").toLowerCase().split(/[^a-z0-9]+/);
     return rules.find(([, rule]) => tokens.some((token) => rule.test(token)))?.[0] ?? "Unclassified";
 }
 
@@ -23,9 +24,7 @@ export function engines(source: string): string[] {
 
 export function evidence(item: Detection) {
     const labels = engines(item.source);
-    const split = item.name.indexOf(" / ");
-    if (labels.length === 2 && split > 0) {
-        return [[labels[0], item.name.slice(0, split)], [labels[1], item.name.slice(split + 3)]];
-    }
+    const names = item.name.split(" / ");
+    if (names.length === labels.length) return labels.map((label, i) => [label, names[i]]);
     return [[item.source, item.name]];
 }

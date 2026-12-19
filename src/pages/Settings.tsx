@@ -1,3 +1,4 @@
+import YaraSettings from "../components/settings/YaraSettings";
 import DefinitionSettings from "../components/settings/DefinitionSettings";
 // src/pages/Settings.tsx
 
@@ -16,6 +17,7 @@ export default function Settings() {
         <div className="space-y-6">
             <DefinitionSettings />
             <ClamAVSettings />
+            <YaraSettings />
             <Panel>
                 <h2 className="mb-2 text-lg font-semibold">Scanner</h2>
                 <p className="mb-6 text-sm text-muted">Configure resource usage for future scans.</p>

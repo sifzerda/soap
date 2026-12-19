@@ -29,6 +29,7 @@ pub struct DetectionStats {
     pub test_count: u64,
     pub detections: Vec<Detection>,
     pub clamav: ClamStats,
+    pub yara: super::yara::Stats,
 }
 #[derive(Debug, Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]

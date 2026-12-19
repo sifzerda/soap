@@ -31,7 +31,7 @@ export default function Dashboard() {
                         <h2 className="text-2xl font-semibold">{status === "scanning" ? "Scan in progress" : status === "paused" ? "Scan paused" : malwareCount > 0 ? "Findings to review" : "Ready to scan"}</h2>
 
                         <p className="mt-2 text-sm text-muted">
-                            SHA-256 matching and optional local ClamAV inspection.
+                            SHA-256 matching with optional ClamAV and YARA-X inspection.
                         </p>
                     </div>
 

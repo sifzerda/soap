@@ -1,6 +1,7 @@
 import type { DetectionStats } from "../../types/scanner";
 
 export default function EngineStatistics({ detection }: { detection: DetectionStats }) {
+    const yara = detection.yara;
     const engine = detection.clamav;
     if (!engine) return null;
 
@@ -31,6 +32,21 @@ export default function EngineStatistics({ detection }: { detection: DetectionSt
                 <div className="mt-4 break-words text-sm text-amber-400">
                     <p>Incomplete ClamAV coverage. Hashed files without a verdict: {missed.toLocaleString()}.</p>
                     {engine.lastError && <p className="selectable mt-1">{engine.lastError}</p>}
+                </div>
+            )}
+            {yara && (
+                <div className="mt-5 border-t border-border pt-4 text-sm">
+                    <div className="flex flex-wrap justify-between gap-2">
+                        <strong>YARA-X</strong>
+                        <span className="text-muted">{!yara.enabled ? "Disabled" : yara.demo ? "Demo · test only" : yara.rules + " local rules"}</span>
+                    </div>
+                    {yara.enabled && (
+                        <>
+                            <p className="mt-3">{yara.scanned.toLocaleString()} checked · {yara.matchedFiles.toLocaleString()} matched · {yara.excluded.toLocaleString()} over 8 MiB · {yara.errors.toLocaleString()} errors</p>
+                            <p className="selectable mt-2 break-all font-mono text-xs text-muted">Rule set SHA-256 · {yara.fingerprint}</p>
+                            {!!(yara.errors || yara.excluded) && <p className="mt-2 text-amber-400">Partial YARA-X coverage. {yara.lastError}</p>}
+                        </>
+                    )}
                 </div>
             )}
         </section>

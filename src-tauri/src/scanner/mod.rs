@@ -43,6 +43,8 @@ pub async fn start_scan(
     performance: PerformanceMode,
     max_file_size_mb: u64,
     enable_clamav: bool,
+    auto_start: Option<bool>,
+    yara_source: Option<String>,
     on_progress: Channel<ScanProgress>,
     state: State<'_, ScannerState>,
 ) -> Result<ScanResult, String> {
@@ -55,7 +57,10 @@ pub async fn start_scan(
     let guard = ScanGuard(status);
 
     tauri::async_runtime::spawn_blocking(move || {
-        let _lock = crate::MAINTENANCE.try_lock().map_err(|_| "Definition update in progress. Please wait.".to_string())?;
+        let _lock = crate::MAINTENANCE.try_lock().map_err(|_| {
+            "Engine startup or definition update in progress. Please wait.".to_string()
+        })?;
+        let _activity = crate::clamav::lifecycle::Activity;
         let started = timestamp();
 
         let kind = match &scan_type {
@@ -66,8 +71,24 @@ pub async fn start_scan(
 
         let targets = targets::get_targets(scan_type, custom_path)?;
 
-        let progress = engine::scan(targets.clone(), &guard.0, on_progress, performance, max_file_size_mb, enable_clamav,)?;
+        let startup_error = if enable_clamav && auto_start.unwrap_or(false) {
+            crate::clamav::lifecycle::ensure(|| guard.0.load(Ordering::Acquire) == CANCELLED).err()
+        } else {
+            None
+        };
+        let mut progress = engine::scan(
+            targets.clone(),
+            &guard.0,
+            on_progress,
+            performance,
+            max_file_size_mb,
+            enable_clamav,
+            yara_source,
+        )?;
 
+        if !progress.detection.clamav.available && startup_error.is_some() {
+            progress.detection.clamav.last_error = startup_error;
+        }
         let finished = timestamp();
 
         let history_error = save_scan(&app, kind, started, finished, &targets, &progress).err();

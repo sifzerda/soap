@@ -1,3 +1,5 @@
+import { useEffect } from "react";
+import { initialiseEngine } from "./store/useEngine";
 // src/App.tsx
 
 import type { ComponentType } from "react";
@@ -28,6 +30,7 @@ const PAGES: Record<Page, ComponentType> = {
 };
 
 export default function App() {
+    useEffect(initialiseEngine, []);
     const activePage = useAppStore((state) => state.activePage);
     const ActivePage = PAGES[activePage];
 

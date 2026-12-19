@@ -8,19 +8,19 @@ const MODES = [
     {
         id: "low",
         label: "Low",
-        description: "Reduced system impact",
+        description: "1 worker · throttled",
         icon: Leaf,
     },
     {
         id: "balanced",
         label: "Balanced",
-        description: "Everyday scanning",
+        description: "2 workers · balanced",
         icon: Gauge,
     },
     {
         id: "high",
         label: "High",
-        description: "Maximum scan speed",
+        description: "4 workers · unthrottled",
         icon: Zap,
     },
 ] as const;
@@ -32,7 +32,7 @@ export default function PerformanceSelector() {
     return (
         <div>
             <h3 className="mb-3 text-sm font-medium">
-                Scan performance
+                Scan performance · applies to the next scan
             </h3>
 
             <div className="grid grid-cols-3 gap-3">

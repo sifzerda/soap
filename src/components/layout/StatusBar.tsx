@@ -6,10 +6,10 @@ import { formatTime } from "../../utils/formatTime";
 
 export default function StatusBar() {
     const status = useScanStore((state) => state.status);
-    const files = useScanStore((state) => state.progress.files);
-    const speed = useScanStore((state) => state.progress.filesPerSecond);
+    // The footer needs only one sample per active second and the final totals.
     const seconds = useScanStore((state) => Math.floor(state.progress.elapsedMs / 1000));
 
+    const { files, filesPerSecond: speed } = useScanStore.getState().progress;
     const scanning = status === "scanning";
     const paused = status === "paused";
 

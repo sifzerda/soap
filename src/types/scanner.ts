@@ -18,6 +18,7 @@ export interface Detection {
 }
 
 export interface DetectionStats {
+    yara?: YaraStats;
     clamav?: ClamStats;
     hashed: number;
     bytesHashed: number;
@@ -77,5 +78,17 @@ export interface ClamStats {
     errors: number;
     excluded: number;
     limited: number;
+    lastError: string | null;
+}
+
+export interface YaraStats {
+    enabled: boolean;
+    demo: boolean;
+    rules: number;
+    fingerprint: string;
+    scanned: number;
+    matchedFiles: number;
+    excluded: number;
+    errors: number;
     lastError: string | null;
 }

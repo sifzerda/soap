@@ -1,5 +1,6 @@
 pub mod hasher;
 pub mod models;
+pub mod yara;
 
 mod signatures;
 
@@ -9,12 +10,7 @@ use models::{Detection, DetectionCategory, DetectionStats};
 
 const MAX_DETECTION_DETAILS: usize = 1000;
 
-pub fn inspect_hash(
-    path: &Path,
-    hash: String,
-    size: u64,
-    stats: &mut DetectionStats,
-) {
+pub fn inspect_hash(path: &Path, hash: String, size: u64, stats: &mut DetectionStats) {
     stats.hashed += 1;
     stats.bytes_hashed = stats.bytes_hashed.saturating_add(size);
 
@@ -99,10 +95,19 @@ mod tests {
 use crate::clamav::stream::ClamVerdict;
 use hasher::ClamOutcome;
 
-pub fn inspect_file(path: &Path, hash: String, size: u64, outcome: ClamOutcome, stats: &mut DetectionStats) {
+pub fn inspect_file(
+    path: &Path,
+    hash: String,
+    size: u64,
+    outcome: ClamOutcome,
+    stats: &mut DetectionStats,
+) {
     let name = match outcome {
         ClamOutcome::Disabled => None,
-        ClamOutcome::Excluded => { stats.clamav.excluded += 1; None }
+        ClamOutcome::Excluded => {
+            stats.clamav.excluded += 1;
+            None
+        }
         ClamOutcome::Error(message) => {
             stats.clamav.errors += 1;
             stats.clamav.last_error = Some(message);
@@ -148,7 +153,11 @@ pub fn inspect_file(path: &Path, hash: String, size: u64, outcome: ClamOutcome, 
     };
     if before < MAX_DETECTION_DETAILS {
         stats.detections.push(Detection {
-            category, name, hash, size, source: "ClamAV".into(),
+            category,
+            name,
+            hash,
+            size,
+            source: "ClamAV".into(),
             path: path.to_string_lossy().into_owned(),
         });
     }
@@ -160,15 +169,41 @@ mod combined_tests {
     #[test]
     fn shared_match_counts_once() {
         let mut stats = DetectionStats::default();
-        inspect_file(Path::new("fixture"), signatures::SIGNATURES[0].hash.into(), 68,
-            ClamOutcome::Verdict(ClamVerdict::Found("Eicar-Test".into())), &mut stats);
-        assert_eq!((stats.test_count, stats.malware_count, stats.clamav.matches, stats.detections.len()), (1,0,1,1));
+        inspect_file(
+            Path::new("fixture"),
+            signatures::SIGNATURES[0].hash.into(),
+            68,
+            ClamOutcome::Verdict(ClamVerdict::Found("Eicar-Test".into())),
+            &mut stats,
+        );
+        assert_eq!(
+            (
+                stats.test_count,
+                stats.malware_count,
+                stats.clamav.matches,
+                stats.detections.len()
+            ),
+            (1, 0, 1, 1)
+        );
     }
     #[test]
     fn fallback_keeps_hash_match() {
         let mut stats = DetectionStats::default();
-        inspect_file(Path::new("fixture"), signatures::SIGNATURES[1].hash.into(), 1,
-            ClamOutcome::Error("offline".into()), &mut stats);
-        assert_eq!((stats.hashed, stats.malware_count, stats.clamav.errors, stats.clamav.scanned), (1,1,1,0));
+        inspect_file(
+            Path::new("fixture"),
+            signatures::SIGNATURES[1].hash.into(),
+            1,
+            ClamOutcome::Error("offline".into()),
+            &mut stats,
+        );
+        assert_eq!(
+            (
+                stats.hashed,
+                stats.malware_count,
+                stats.clamav.errors,
+                stats.clamav.scanned
+            ),
+            (1, 1, 1, 0)
+        );
     }
 }

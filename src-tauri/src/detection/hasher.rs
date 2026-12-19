@@ -22,6 +22,7 @@ pub enum HashResult {
         hash: String,
         bytes: u64,
         clamav: ClamOutcome,
+        yara: super::yara::Verdict,
     },
     Cancelled,
     Oversized,
@@ -32,6 +33,8 @@ pub fn hash_file(
     buffer: &mut [u8],
     max_bytes: u64,
     enable_clamav: bool,
+    yara: &mut super::yara::Worker<'_>,
+    session: &mut Option<ClamStream>,
     mut should_continue: impl FnMut() -> bool,
 ) -> io::Result<HashResult> {
     let mut file = File::open(path)?;
@@ -45,6 +48,7 @@ pub fn hash_file(
         return Ok(HashResult::Oversized);
     }
 
+    yara.begin(initial.len());
     let mut hasher = Sha256::new();
     let mut total = 0_u64;
 
@@ -55,7 +59,7 @@ pub fn hash_file(
         clamav = ClamOutcome::Excluded;
         None
     } else {
-        match ClamStream::new() {
+        match ClamStream::begin(session.take()) {
             Ok(socket) => Some(socket),
             Err(e) => {
                 clamav = ClamOutcome::Error(e.to_string());
@@ -89,6 +93,7 @@ pub fn hash_file(
             return Ok(HashResult::Oversized);
         }
 
+        yara.push(&buffer[..count]);
         hasher.update(&buffer[..count]);
         if let Some(socket) = stream.as_mut() {
             if let Err(e) = socket.send_chunk(&buffer[..count]) {
@@ -110,17 +115,26 @@ pub fn hash_file(
     if !should_continue() {
         return Ok(HashResult::Cancelled);
     }
-    if let Some(socket) = stream {
-        clamav = match socket.finish() {
-            Ok(verdict) => ClamOutcome::Verdict(verdict),
+    if let Some(mut socket) = stream {
+        clamav = match socket.finish(&mut should_continue) {
+            Ok(verdict) => {
+                *session = Some(socket);
+                ClamOutcome::Verdict(verdict)
+            }
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => return Ok(HashResult::Cancelled),
             Err(e) => ClamOutcome::Error(e.to_string()),
         };
     }
+    if !should_continue() {
+        return Ok(HashResult::Cancelled);
+    }
+    let yara = yara.finish();
     let hash = hex::encode(hasher.finalize());
 
     Ok(HashResult::Completed {
         hash,
         bytes: total,
         clamav,
+        yara,
     })
 }

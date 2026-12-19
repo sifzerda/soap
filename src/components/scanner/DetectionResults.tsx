@@ -36,7 +36,7 @@ export default function DetectionResults({ detection }: { detection: DetectionSt
                 </p>
             ) : (
                 <>
-                    <p className="mt-2 text-xs leading-5 text-muted">Labels are inferred from signature names. Review the original evidence before acting. A saved path may have changed.</p>
+                    <p className="mt-2 text-xs leading-5 text-muted">Labels are inferred from signature names. Local rules can match harmless files. Review the original evidence before acting. A saved path may have changed.</p>
                     {total > records.length && <p className="mt-2 text-sm text-amber-400">Only {records.length} of {total} matches have stored details.</p>}
                     <div className="mt-4 flex flex-wrap gap-2">
                         <label className={field + " flex min-w-48 flex-1 items-center gap-2"}>
@@ -49,7 +49,7 @@ export default function DetectionResults({ detection }: { detection: DetectionSt
                             {groups.map((group) => <option key={group}>{group}</option>)}
                         </select>
                         <select aria-label="Engine" className={field} value={engine} onChange={(e) => { setEngine(e.target.value); setLimit(25); }}>
-                            <option value="">All engines</option><option>ClamAV</option><option>SHA-256</option>
+                            <option value="">All engines</option><option>YARA-X</option><option>ClamAV</option><option>SHA-256</option>
                         </select>
                     </div>
                     <p className="my-3 text-xs text-muted" aria-live="polite">{results.length} of {records.length} stored findings</p>

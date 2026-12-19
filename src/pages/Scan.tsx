@@ -1,3 +1,4 @@
+import useEngine from "../store/useEngine";
 import useDefinitions from "../store/useDefinitions";
 // src/pages/Scan.tsx
 
@@ -19,6 +20,7 @@ export default function Scan() {
     const customPath = useScanStore((state) => state.customPath);
     const chooseFolder = useScanStore((state) => state.chooseFolder);
     const startScan = useScanStore((state) => state.startScan);
+    const engineBusy = useEngine((s) => !!s.action);
     const updating = useDefinitions((state) => !!state.phase);
     const error = useScanStore((state) => state.error);
 
@@ -62,7 +64,7 @@ export default function Scan() {
                                 </h2>
 
                                 <p className="mt-1 text-sm text-muted">
-                                    Check file hashes and use ClamAV when enabled and available.
+                                    Check file hashes and run the engines enabled in Settings.
                                 </p>
                             </div>
                         </div>
@@ -92,11 +94,11 @@ export default function Scan() {
 
                         <div className="mt-6 flex items-center justify-between border-t border-border pt-6">
                             <span className="text-xs text-amber-400">
-                                {updating ? "Please wait for definitions to finish updating." : "Read-only scan. Review engine coverage in the results."}
+                                {engineBusy ? "Waiting for the ClamAV engine…" : updating ? "Please wait for definitions to finish updating." : "Read-only scan. Review engine coverage in the results."}
                             </span>
 
                             <button onClick={() => startScan(selectedScan)}
-                                disabled={updating || (selectedScan === "custom" && !customPath)}
+                                disabled={engineBusy || updating || (selectedScan === "custom" && !customPath)}
                                 className="flex items-center gap-2 rounded-lg bg-accent px-6 py-3 text-sm font-semibold text-zinc-950 hover:bg-cyan-300"
                             >
                                 <ScanSearch size={18} />

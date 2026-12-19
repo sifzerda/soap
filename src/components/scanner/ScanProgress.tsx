@@ -1,6 +1,7 @@
 import EngineStatistics from "./EngineStatistics";
 // src/components/scanner/ScanProgress.tsx
 
+import useClamAVStore from "../../store/useClamAVStore";
 import { Fingerprint, Bug, Database } from "lucide-react";
 import DetectionResults from "./DetectionResults";
 import {
@@ -31,12 +32,17 @@ export default function ScanProgress() {
     const resumeScan = useScanStore((state) => state.resumeScan);
     const resetScan = useScanStore((state) => state.resetScan);
 
+    const starting = useClamAVStore((s) => s.status?.starting);
     const scanning = status === "scanning";
     const paused = status === "paused";
     const completed = status === "completed";
     const cancelled = status === "cancelled";
     const failed = status === "failed";
     const running = scanning || paused;
+
+    const throughput = progress.elapsedMs > 0
+        ? formatBytes(progress.detection.bytesHashed * 1000 / progress.elapsedMs) + "/s"
+        : "—";
 
     const statistics = [
         {
@@ -55,7 +61,7 @@ export default function ScanProgress() {
             icon: HardDrive,
         },
         {
-            label: "Average files/sec",
+            label: "Enumerated/sec",
             value: progress.filesPerSecond.toLocaleString(),
             icon: Gauge,
         },
@@ -104,7 +110,7 @@ export default function ScanProgress() {
 
                     <p className="mt-1 text-sm text-muted">
                         {cancelling && "Stopping scan..."}
-                        {!cancelling && scanning && "Scanning files and checking signatures..."}
+                        {!cancelling && scanning && (starting ? "Starting ClamAV and loading definitions…" : "Scanning files and checking signatures...")}
                         {!cancelling && paused && "Scan paused"}
                         {completed && "Scan completed"}
                         {cancelled && "Scan cancelled"}
@@ -174,10 +180,14 @@ export default function ScanProgress() {
                 ))}
             </div>
 
+            <p className="mt-3 text-right text-xs tabular-nums text-muted">
+                Average hashing throughput · {throughput}
+            </p>
+
             {running && (
                 <div className="mt-6">
                     <div className="mb-2 flex justify-between text-xs text-muted">
-                        <span>Current path</span>
+                        <span>Recently enumerated path</span>
 
                         <span>
                             {progress.errors.toLocaleString()} errors
@@ -225,7 +235,7 @@ export default function ScanProgress() {
 
                         <div className="flex justify-between text-sm">
                             <span className="text-muted">Detection engine</span>
-                            <span>{progress.detection.clamav?.scanned ? "SHA-256 + ClamAV" : "SHA-256"}</span>
+                            <span>{["SHA-256", progress.detection.clamav?.scanned && "ClamAV", progress.detection.yara?.scanned && "YARA-X"].filter(Boolean).join(" + ")}</span>
                         </div>
 
                         <div className="flex justify-between text-sm">

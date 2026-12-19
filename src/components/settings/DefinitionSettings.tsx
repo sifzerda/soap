@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { Database, Download, LoaderCircle, RefreshCw } from "lucide-react";
 import Panel from "../ui/Panel";
+import useEngine from "../../store/useEngine";
 import useDefinitions from "../../store/useDefinitions";
 import useClamAVStore from "../../store/useClamAVStore";
 import useScanStore from "../../store/useScanStore";
@@ -12,6 +13,7 @@ export default function DefinitionSettings() {
     const { info, checking, phase, error, message, lastCheck, lastChange, refresh, update } = useDefinitions();
     const engine = useClamAVStore((state) => state.status);
     const scanning = useScanStore((s) => s.status === "scanning" || s.status === "paused");
+    const engineBusy = useEngine((s) => !!s.action);
     const busy = !!phase || checking;
     const stale = info?.built && Date.now() - info.built > 72 * 3600000;
     const mismatch = engine?.running && info?.daily && engine.databaseVersion !== String(info.daily);
@@ -27,7 +29,7 @@ export default function DefinitionSettings() {
                     onClick={() => { void refresh(); void useClamAVStore.getState().refreshStatus(); }}>
                     <RefreshCw size={16} className={checking ? "animate-spin" : ""} />
                 </button>
-                <button disabled={busy || scanning || !info?.ready} onClick={update}
+                <button disabled={busy || engineBusy || scanning || !info?.ready} onClick={update}
                     className="flex items-center gap-2 rounded-lg bg-accent px-4 py-3 text-sm font-semibold text-zinc-950">
                     {phase ? <LoaderCircle className="animate-spin" size={17} /> : <Download size={17} />}
                     {phase ? "Updating…" : "Update definitions"}
