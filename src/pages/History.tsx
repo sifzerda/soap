@@ -53,7 +53,7 @@ export function Report({ entry }: { entry: Entry }) {
             <p className="mt-2">{report.directories} folders · {report.detection.hashed} hashed · {formatBytes(report.detection.bytesHashed)} read · {report.skipped} skipped · {report.detection.oversized} oversized</p>
             {entry.cancelled && <p className="mt-3 text-amber-400">Partial results from a cancelled scan.</p>}
             <EngineStatistics detection={report.detection} />
-            <DetectionResults detection={report.detection} />
+            <DetectionResults detection={report.detection} scanId={entry.id} />
             <ScanErrors total={report.errors} errors={report.errorDetails} />
         </div>
     );

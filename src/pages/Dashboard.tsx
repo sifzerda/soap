@@ -1,5 +1,7 @@
 // src/pages/Dashboard.tsx
 
+import { useEffect, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { Shield, Zap, HardDrive, FolderSearch, Files, Bug, Archive, Clock } from "lucide-react";
 import Panel from "../components/ui/Panel";
 import StatCard from "../components/dashboard/StatCard";
@@ -10,6 +12,15 @@ import useScanStore from "../store/useScanStore";
 export default function Dashboard() {
     const selectScan = useAppStore((state) => state.selectScan);
     const status = useScanStore((state) => state.status);
+    const [count, setCount] = useState("—");
+    useEffect(() => {
+        if (status === "scanning" || status === "paused") return;
+        let active = true;
+        invoke<unknown[]>("list_quarantine").then(rows => {
+            if (active) setCount(rows.length.toLocaleString());
+        }).catch(() => { if (active) setCount("—"); });
+        return () => { active = false; };
+    }, [status]);
     const malwareCount = useScanStore((state) => state.progress.detection.malwareCount);
     const hashed = useScanStore((state) => state.progress.detection.hashed);
 
@@ -46,7 +57,7 @@ export default function Dashboard() {
             <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
                 <StatCard icon={Files} label="Files hashed" value={status === "idle" ? "—" : hashed.toLocaleString()} />
                 <StatCard icon={Bug} label="Non-test matches" value={status === "idle" ? "—" : malwareCount.toLocaleString()} color="text-red-400" />
-                <StatCard icon={Archive} label="Quarantined" value="—" color="text-amber-400" />
+                <StatCard icon={Archive} label="Quarantined" value={count} color="text-amber-400" />
                 <StatCard icon={Clock} label="Scan status" value={status} color="text-violet-400" />
             </div>
 

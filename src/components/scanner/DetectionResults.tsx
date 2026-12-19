@@ -1,3 +1,4 @@
+import { MoveAction } from "../MoveAction";
 import { useMemo, useState } from "react";
 import { ChevronDown, Search } from "lucide-react";
 import type { DetectionStats } from "../../types/scanner";
@@ -7,7 +8,7 @@ import { formatBytes } from "../../utils/formatBytes";
 const field = "rounded-lg border border-border bg-background p-2.5 text-sm";
 const badge = "rounded-md bg-accent/10 px-2 py-1 text-xs text-accent";
 
-export default function DetectionResults({ detection }: { detection: DetectionStats }) {
+export default function DetectionResults({ detection, scanId }: { detection: DetectionStats, scanId?: number }) {
     const [query, setQuery] = useState("");
     const [kind, setKind] = useState("");
     const [engine, setEngine] = useState("");
@@ -70,6 +71,7 @@ export default function DetectionResults({ detection }: { detection: DetectionSt
                                 {evidence(item).map(([source, name]) => <p key={source}><span className="block text-xs text-muted">{source} signature</span>{name}</p>)}
                                 <p><span className="block text-xs text-muted">Recorded path · {formatBytes(item.size)}</span>{item.path}</p>
                                 <p className="font-mono text-xs"><span className="block text-muted">SHA-256</span>{item.hash}</p>
+                                {scanId !== undefined && <MoveAction key={scanId} request={{ id: scanId, index }} path={item.path} />}
                             </div>
                         </details>
                     ))}

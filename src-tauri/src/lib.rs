@@ -1,3 +1,4 @@
+mod quarantine;
 mod clamav;
 mod database;
 mod detection;
@@ -33,6 +34,9 @@ pub fn run() {
         .manage(ScannerState::default())
         .invoke_handler(tauri::generate_handler![
             validate_yara,
+            quarantine::quarantine_file,
+            quarantine::list_quarantine,
+            quarantine::restore_file,
             start_scan,
             pause_scan,
             resume_scan,
