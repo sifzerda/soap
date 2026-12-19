@@ -24,6 +24,7 @@ export default function ScanProgress() {
     const cancelling = useScanStore((state) => state.cancelling);
     const controlling = useScanStore((state) => state.controlling);
     const activeScan = useScanStore((state) => state.activeScan);
+    const explorerPath = useScanStore((state) => state.explorerPath);
     const startedAt = useScanStore((state) => state.startedAt);
     const completedAt = useScanStore((state) => state.completedAt);
 
@@ -105,8 +106,9 @@ export default function ScanProgress() {
 
                 <div className="flex-1">
                     <h2 className="text-xl font-semibold capitalize">
-                        {activeScan} Scan
+                        {explorerPath ? "Explorer" : activeScan} Scan
                     </h2>
+                    {explorerPath && <p className="selectable break-all text-sm text-muted"><bdi>{explorerPath}</bdi></p>}
 
                     <p className="mt-1 text-sm text-muted">
                         {cancelling && "Stopping scan..."}

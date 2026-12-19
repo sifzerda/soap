@@ -1,7 +1,8 @@
-mod quarantine;
 mod clamav;
 mod database;
 mod detection;
+mod explorer;
+mod quarantine;
 mod scanner;
 
 use scanner::{ScannerState, cancel_scan, pause_scan, resume_scan, start_scan};
@@ -28,12 +29,33 @@ async fn validate_yara(source: String) -> Result<detection::yara::Stats, String>
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(windows)]
+    let builder = {
+        use tauri::{Emitter, Manager};
+        explorer::accept(
+            &std::env::args_os()
+                .map(|v| v.to_string_lossy().into_owned())
+                .collect::<Vec<_>>(),
+        );
+        builder.plugin(tauri_plugin_single_instance::init(|app, args, _| {
+            explorer::accept(&args);
+            let _ = app.emit("soap-explorer", ());
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.show();
+                let _ = window.unminimize();
+                let _ = window.set_focus();
+            }
+        }))
+    };
+    builder
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .manage(ScannerState::default())
         .invoke_handler(tauri::generate_handler![
             validate_yara,
+            explorer::explorer_menu,
+            explorer::take_explorer_request,
             quarantine::quarantine_file,
             quarantine::list_quarantine,
             quarantine::restore_file,

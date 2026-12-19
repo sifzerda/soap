@@ -23,11 +23,12 @@ interface ScanState {
     cancelling: boolean;
     controlling: boolean;
     activeScan: ScanType | null;
+    explorerPath: string | null;
     startedAt: number | null;
     completedAt: number | null;
 
     chooseFolder: () => Promise<void>;
-    startScan: (type: ScanType, schedule?: { path: string }) => Promise<void>;
+    startScan: (type: ScanType, schedule?: { path: string; explorer?: boolean }) => Promise<void>;
     pauseScan: () => Promise<void>;
     resumeScan: () => Promise<void>;
     cancelScan: () => Promise<void>;
@@ -47,7 +48,7 @@ const useScanStore = create<ScanState>((set, get) => ({
     error: null,
     cancelling: false,
     controlling: false,
-    activeScan: null,
+    activeScan: null, explorerPath: null,
     startedAt: null,
     completedAt: null,
 
@@ -90,6 +91,7 @@ const useScanStore = create<ScanState>((set, get) => ({
             status: "scanning",
             progress: { ...INITIAL_PROGRESS },
             activeScan: type,
+            explorerPath: schedule?.explorer ? customPath : null,
             cancelling: false,
             controlling: false,
             startedAt: Date.now(),
@@ -116,7 +118,8 @@ const useScanStore = create<ScanState>((set, get) => ({
         try {
             const result = await invoke<ScanResult>("start_scan", {
                 scanType: type,
-                scheduled: !!schedule,
+                scheduled: !!schedule && !schedule.explorer,
+                explorer: !!schedule?.explorer,
                 customPath: type === "custom" ? customPath : null,
                 performance,
                 maxFileSizeMb,
@@ -241,7 +244,7 @@ const useScanStore = create<ScanState>((set, get) => ({
         set({
             status: "idle",
             progress: { ...INITIAL_PROGRESS },
-            activeScan: null,
+            activeScan: null, explorerPath: null,
             startedAt: null,
             completedAt: null,
             error: null,

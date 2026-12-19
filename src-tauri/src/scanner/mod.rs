@@ -40,6 +40,7 @@ pub async fn start_scan(
     app: AppHandle,
     scan_type: ScanType,
     scheduled: Option<bool>,
+    explorer: Option<bool>,
     custom_path: Option<String>,
     performance: PerformanceMode,
     max_file_size_mb: u64,
@@ -70,7 +71,17 @@ pub async fn start_scan(
             ScanType::Custom => "custom",
         };
 
-        let targets = targets::get_targets(scan_type, custom_path)?;
+        let from_explorer = explorer.unwrap_or(false);
+        let targets = if from_explorer {
+            if kind != "custom" || scheduled.unwrap_or(false) {
+                return Err("Invalid Explorer request.".into());
+            }
+            vec![crate::explorer::request::target(
+                custom_path.ok_or("Missing Explorer selection.")?,
+            )?]
+        } else {
+            targets::get_targets(scan_type, custom_path)?
+        };
 
         let startup_error = if enable_clamav && auto_start.unwrap_or(false) {
             crate::clamav::lifecycle::ensure(|| guard.0.load(Ordering::Acquire) == CANCELLED).err()
@@ -92,7 +103,9 @@ pub async fn start_scan(
         }
         let finished = timestamp();
 
-        let label = if scheduled.unwrap_or(false) {
+        let label = if from_explorer {
+            "Explorer".to_owned()
+        } else if scheduled.unwrap_or(false) {
             format!("scheduled {kind}")
         } else {
             kind.to_owned()

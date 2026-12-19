@@ -312,6 +312,34 @@ pub fn scan(
             }
             Ok(())
         };
+        macro_rules! submit {
+            ($path:expr, $meta:expr) => {{
+                let path = $path;
+                let metadata = $meta;
+                progress.files += 1;
+                progress.total_bytes = progress.total_bytes.saturating_add(metadata.len());
+
+                if pending_jobs == 0 || last_update.elapsed() >= UPDATE_INTERVAL {
+                    progress.current_file = path.to_string_lossy().into_owned();
+                }
+
+                if metadata.len() > max_bytes {
+                    progress.detection.oversized += 1;
+                } else {
+                    dispatch
+                        .send((path, metadata.len()))
+                        .map_err(|_| "File workers unavailable.".to_string())?;
+                    pending_jobs += 1;
+                    collect(
+                        &mut progress,
+                        &mut paused_time,
+                        &mut pending_jobs,
+                        workers * 4,
+                        &mut last_update,
+                    )?;
+                }
+            }};
+        }
         let work = (|| -> Result<(), String> {
             'scan: while let Some(directory) = pending.pop() {
                 if !check_control(state, &mut paused_time) {
@@ -333,6 +361,10 @@ pub fn scan(
                     continue;
                 }
 
+                if metadata.is_file() {
+                    submit!(directory, metadata);
+                    continue;
+                }
                 let entries = match fs::read_dir(&directory) {
                     Ok(entries) => entries,
 
@@ -380,29 +412,7 @@ pub fn scan(
                     if metadata.is_dir() {
                         pending.push(entry.path());
                     } else if metadata.is_file() {
-                        progress.files += 1;
-                        progress.total_bytes = progress.total_bytes.saturating_add(metadata.len());
-
-                        let path = entry.path();
-                        if pending_jobs == 0 || last_update.elapsed() >= UPDATE_INTERVAL {
-                            progress.current_file = path.to_string_lossy().into_owned();
-                        }
-
-                        if metadata.len() > max_bytes {
-                            progress.detection.oversized += 1;
-                        } else {
-                            dispatch
-                                .send((path, metadata.len()))
-                                .map_err(|_| "File workers unavailable.".to_string())?;
-                            pending_jobs += 1;
-                            collect(
-                                &mut progress,
-                                &mut paused_time,
-                                &mut pending_jobs,
-                                workers * 4,
-                                &mut last_update,
-                            )?;
-                        }
+                        submit!(entry.path(), metadata);
                     }
                     if last_update.elapsed() >= UPDATE_INTERVAL {
                         progress.current_file = entry.path().to_string_lossy().into_owned();
@@ -440,3 +450,7 @@ pub fn scan(
 
     Ok(progress)
 }
+
+#[cfg(test)]
+#[path = "../../tests/suite/single_file.rs"]
+mod single_file;
