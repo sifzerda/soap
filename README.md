@@ -101,5 +101,3 @@ foreach ($folder in $folders) {
 
 
 
-
-I dont want filesystem monitoring of newly created files. I want to give you a zip and you refactor remove unnecessary code or make more efficient , reduce redundant functions or code, etc
