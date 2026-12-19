@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use crate::detection::models::DetectionStats;
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -36,4 +37,12 @@ pub struct ScanProgress {
     pub elapsed_ms: u64,
     pub cancelled: bool,
     pub error_details: Vec<ScanError>,
+    pub detection: DetectionStats,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScanResult {
+    pub progress: ScanProgress,
+    pub history_error: Option<String>,
 }

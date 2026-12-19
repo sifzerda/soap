@@ -4,6 +4,7 @@ import { Bubbles, PanelLeft } from "lucide-react";
 import Panel from "../components/ui/Panel";
 import PerformanceSelector from "../components/scanner/PerformanceSelector";
 import useAppStore from "../store/useAppStore";
+import ClamAVSettings from "../components/settings/ClamAVSettings";
 
 export default function Settings() {
     const collapsed = useAppStore((state) => state.sidebarCollapsed);
@@ -11,6 +12,7 @@ export default function Settings() {
 
     return (
         <div className="space-y-6">
+            <ClamAVSettings />
             <Panel>
                 <h2 className="mb-2 text-lg font-semibold">Scanner</h2>
                 <p className="mb-6 text-sm text-muted">Configure resource usage for future scans.</p>

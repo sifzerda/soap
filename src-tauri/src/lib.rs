@@ -1,4 +1,6 @@
-// Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
+mod clamav;
+mod database;
+mod detection;
 mod scanner;
 
 use scanner::{
@@ -8,6 +10,13 @@ use scanner::{
     resume_scan,
     cancel_scan,
 };
+
+use database::history::{
+    get_scan_history,
+    get_scan_report,
+};
+
+use clamav::get_clamav_status;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -20,6 +29,9 @@ pub fn run() {
             pause_scan,
             resume_scan,
             cancel_scan,
+            get_scan_history,
+            get_scan_report,
+            get_clamav_status,
         ])
         .run(tauri::generate_context!())
         .expect("Error while running Soap");

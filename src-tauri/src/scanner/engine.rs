@@ -1,6 +1,11 @@
+use crate::detection::{
+    hasher::{BUFFER_SIZE, HashResult, hash_file},
+    inspect_hash,
+    models::DetectionStats,
+};
+
 use std::{
-    fs,
-    io,
+    fs, io,
     path::{Path, PathBuf},
     sync::atomic::{AtomicU8, Ordering},
     thread,
@@ -10,9 +15,8 @@ use std::{
 use tauri::ipc::Channel;
 
 use super::{
+    CANCELLED, PAUSED,
     models::{PerformanceMode, ScanError, ScanProgress},
-    CANCELLED,
-    PAUSED,
 };
 
 const UPDATE_INTERVAL: Duration = Duration::from_millis(200);
@@ -82,11 +86,7 @@ fn check_control(state: &AtomicU8, paused_time: &mut Duration) -> bool {
 
 /* -------------------- STATISTICS -------------------- */
 
-fn update_statistics(
-    progress: &mut ScanProgress,
-    start: Instant,
-    paused_time: Duration,
-) {
+fn update_statistics(progress: &mut ScanProgress, start: Instant, paused_time: Duration) {
     let elapsed = start.elapsed().saturating_sub(paused_time);
     let seconds = elapsed.as_secs_f64();
 
@@ -116,6 +116,16 @@ fn send_progress(
         elapsed_ms: progress.elapsed_ms,
         cancelled: progress.cancelled,
         error_details: Vec::new(),
+
+        detection: DetectionStats {
+            hashed: progress.detection.hashed,
+            bytes_hashed: progress.detection.bytes_hashed,
+            oversized: progress.detection.oversized,
+            hash_errors: progress.detection.hash_errors,
+            malware_count: progress.detection.malware_count,
+            test_count: progress.detection.test_count,
+            detections: Vec::new(),
+        },
     };
 
     channel.send(snapshot).map_err(|error| error.to_string())
@@ -128,6 +138,7 @@ pub fn scan(
     state: &AtomicU8,
     channel: Channel<ScanProgress>,
     performance: PerformanceMode,
+    max_file_size_mb: u64,
 ) -> Result<ScanProgress, String> {
     let start = Instant::now();
 
@@ -136,6 +147,8 @@ pub fn scan(
     let mut progress = ScanProgress::default();
     let mut pending = targets;
     let mut processed = 0_u64;
+    let mut buffer = vec![0_u8; BUFFER_SIZE];
+    let max_bytes = max_file_size_mb.clamp(1, 1024) * 1024 * 1024;
 
     'scan: while let Some(directory) = pending.pop() {
         if !check_control(state, &mut paused_time) {
@@ -205,10 +218,46 @@ pub fn scan(
                 pending.push(entry.path());
             } else if metadata.is_file() {
                 progress.files += 1;
+                progress.total_bytes = progress.total_bytes.saturating_add(metadata.len());
 
-                progress.total_bytes = progress
-                    .total_bytes
-                    .saturating_add(metadata.len());
+                let path = entry.path();
+
+                if metadata.len() > max_bytes {
+                    progress.detection.oversized += 1;
+                } else {
+                    if last_update.elapsed() >= UPDATE_INTERVAL {
+                        progress.current_file = path.to_string_lossy().into_owned();
+
+                        update_statistics(&mut progress, start, paused_time);
+                        send_progress(&progress, &channel)?;
+
+                        last_update = Instant::now();
+                    }
+
+                    let result = hash_file(&path, &mut buffer, max_bytes, || {
+                        check_control(state, &mut paused_time)
+                    });
+
+                    match result {
+                        Ok(HashResult::Completed { hash, bytes }) => {
+                            inspect_hash(&path, hash, bytes, &mut progress.detection);
+                        }
+
+                        Ok(HashResult::Oversized) => {
+                            progress.detection.oversized += 1;
+                        }
+
+                        Ok(HashResult::Cancelled) => {
+                            progress.cancelled = true;
+                            break 'scan;
+                        }
+
+                        Err(error) => {
+                            progress.detection.hash_errors += 1;
+                            record_error(&mut progress, &path, error);
+                        }
+                    }
+                }
             }
 
             if last_update.elapsed() >= UPDATE_INTERVAL {

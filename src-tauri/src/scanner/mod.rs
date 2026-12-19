@@ -1,5 +1,5 @@
 mod engine;
-mod models;
+pub mod models;
 mod targets;
 
 use std::sync::{
@@ -7,9 +7,11 @@ use std::sync::{
     atomic::{AtomicU8, Ordering},
 };
 
-use tauri::{State, ipc::Channel};
+use tauri::{AppHandle, State, ipc::Channel};
 
-use models::{PerformanceMode, ScanProgress, ScanType};
+use models::{PerformanceMode, ScanProgress, ScanResult, ScanType};
+
+use crate::database::history::{save_scan, timestamp};
 
 /* -------------------- SCANNER STATES -------------------- */
 
@@ -35,12 +37,14 @@ impl Drop for ScanGuard {
 
 #[tauri::command]
 pub async fn start_scan(
+    app: AppHandle,
     scan_type: ScanType,
     custom_path: Option<String>,
     performance: PerformanceMode,
+    max_file_size_mb: u64,
     on_progress: Channel<ScanProgress>,
     state: State<'_, ScannerState>,
-) -> Result<ScanProgress, String> {
+) -> Result<ScanResult, String> {
     let status = Arc::clone(&state.status);
 
     status
@@ -50,9 +54,39 @@ pub async fn start_scan(
     let guard = ScanGuard(status);
 
     tauri::async_runtime::spawn_blocking(move || {
+        let started = timestamp();
+
+        let kind = match &scan_type {
+            ScanType::Quick => "quick",
+            ScanType::Full => "full",
+            ScanType::Custom => "custom",
+        };
+
         let targets = targets::get_targets(scan_type, custom_path)?;
 
-        engine::scan(targets, &guard.0, on_progress, performance)
+        let progress = engine::scan(
+            targets.clone(),
+            &guard.0,
+            on_progress,
+            performance,
+            max_file_size_mb,
+        )?;
+
+        let finished = timestamp();
+
+        let history_error = save_scan(
+            &app,
+            kind,
+            started,
+            finished,
+            &targets,
+            &progress,
+        ).err();
+
+        Ok::<ScanResult, String>(ScanResult {
+            progress,
+            history_error,
+        })
     })
     .await
     .map_err(|error| error.to_string())?

@@ -1,0 +1,132 @@
+// src/components/settings/ClamAVSettings.tsx
+
+import { useEffect } from "react";
+
+import {
+    ShieldCheck,
+    ShieldAlert,
+    RefreshCw,
+    Database,
+    CalendarDays,
+    Cpu,
+    HardDrive,
+} from "lucide-react";
+
+import Panel from "../ui/Panel";
+import useClamAVStore from "../../store/useClamAVStore";
+
+export default function ClamAVSettings() {
+    const status = useClamAVStore((state) => state.status);
+    const loading = useClamAVStore((state) => state.loading);
+    const error = useClamAVStore((state) => state.error);
+    const refreshStatus = useClamAVStore((state) => state.refreshStatus);
+
+    useEffect(() => {
+        refreshStatus();
+    }, [refreshStatus]);
+
+    const running = status?.running;
+
+    const information = [
+        {
+            label: "Installation",
+            value: status
+                ? status.installed ? "Detected" : "Not found at default location"
+                : "Checking...",
+            icon: HardDrive,
+        },
+        {
+            label: "Engine version",
+            value: status?.version ?? "Unavailable",
+            icon: Cpu,
+        },
+        {
+            label: "Database version",
+            value: status?.databaseVersion ?? "Unavailable",
+            icon: Database,
+        },
+        {
+            label: "Database date",
+            value: status?.databaseDate ?? "Unavailable",
+            icon: CalendarDays,
+        },
+    ];
+
+    return (
+        <Panel>
+            <div className="mb-6 flex items-center justify-between">
+                <div className="flex items-center gap-4">
+                    <div className={`rounded-xl p-3 ${
+                        running
+                            ? "bg-emerald-400/10 text-emerald-400"
+                            : "bg-amber-400/10 text-amber-400"
+                    }`}>
+                        {running ? (
+                            <ShieldCheck size={28} />
+                        ) : (
+                            <ShieldAlert size={28} />
+                        )}
+                    </div>
+
+                    <div>
+                        <h2 className="text-lg font-semibold">
+                            ClamAV
+                        </h2>
+
+                        <p className={`mt-1 text-xs ${
+                            running ? "text-emerald-400" : "text-amber-400"
+                        }`}>
+                            {loading
+                                ? "Checking engine..."
+                                : running
+                                    ? "Engine connected"
+                                    : "Engine unavailable"}
+                        </p>
+                    </div>
+                </div>
+
+                <button
+                    onClick={refreshStatus}
+                    disabled={loading}
+                    className="flex items-center gap-2 rounded-lg border border-border bg-background px-4 py-2.5 text-sm hover:bg-hover"
+                >
+                    <RefreshCw
+                        size={16}
+                        className={loading ? "animate-spin" : ""}
+                    />
+
+                    Refresh
+                </button>
+            </div>
+
+            <div className="divide-y divide-border">
+                {information.map(({ label, value, icon: Icon }) => (
+                    <div
+                        key={label}
+                        className="flex items-center justify-between gap-4 py-4"
+                    >
+                        <div className="flex items-center gap-3 text-sm text-muted">
+                            <Icon size={17} />
+                            {label}
+                        </div>
+
+                        <span className="selectable text-right text-sm">
+                            {value}
+                        </span>
+                    </div>
+                ))}
+            </div>
+
+            {(error || status?.error) && (
+                <div className="selectable mt-4 rounded-lg border border-amber-400/20 bg-amber-400/5 p-4 text-xs leading-5 text-amber-400">
+                    {error || status?.error}
+                </div>
+            )}
+
+            <p className="mt-5 text-xs leading-5 text-muted">
+                Engine connectivity is available. Integration with file scanning
+                will be enabled in the next stage.
+            </p>
+        </Panel>
+    );
+}
