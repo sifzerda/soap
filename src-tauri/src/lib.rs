@@ -57,3 +57,7 @@ pub fn run() {
             }
         });
 }
+
+#[cfg(test)]
+#[path = "../tests/suite/mod.rs"]
+mod regression_tests;
