@@ -1,3 +1,4 @@
+import DefinitionSettings from "../components/settings/DefinitionSettings";
 // src/pages/Settings.tsx
 
 import { Bubbles, PanelLeft } from "lucide-react";
@@ -13,6 +14,7 @@ export default function Settings() {
 
     return (
         <div className="space-y-6">
+            <DefinitionSettings />
             <ClamAVSettings />
             <Panel>
                 <h2 className="mb-2 text-lg font-semibold">Scanner</h2>

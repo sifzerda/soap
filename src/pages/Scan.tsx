@@ -1,3 +1,4 @@
+import useDefinitions from "../store/useDefinitions";
 // src/pages/Scan.tsx
 
 import { Zap, HardDrive, FolderSearch, FolderOpen, ScanSearch } from "lucide-react";
@@ -18,6 +19,7 @@ export default function Scan() {
     const customPath = useScanStore((state) => state.customPath);
     const chooseFolder = useScanStore((state) => state.chooseFolder);
     const startScan = useScanStore((state) => state.startScan);
+    const updating = useDefinitions((state) => !!state.phase);
     const error = useScanStore((state) => state.error);
 
     return (
@@ -90,11 +92,11 @@ export default function Scan() {
 
                         <div className="mt-6 flex items-center justify-between border-t border-border pt-6">
                             <span className="text-xs text-amber-400">
-                                Read-only scan. Review engine coverage in the results.
+                                {updating ? "Please wait for definitions to finish updating." : "Read-only scan. Review engine coverage in the results."}
                             </span>
 
                             <button onClick={() => startScan(selectedScan)}
-                                disabled={selectedScan === "custom" && !customPath}
+                                disabled={updating || (selectedScan === "custom" && !customPath)}
                                 className="flex items-center gap-2 rounded-lg bg-accent px-6 py-3 text-sm font-semibold text-zinc-950 hover:bg-cyan-300"
                             >
                                 <ScanSearch size={18} />

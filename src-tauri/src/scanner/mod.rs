@@ -55,6 +55,7 @@ pub async fn start_scan(
     let guard = ScanGuard(status);
 
     tauri::async_runtime::spawn_blocking(move || {
+        let _lock = crate::MAINTENANCE.try_lock().map_err(|_| "Definition update in progress. Please wait.".to_string())?;
         let started = timestamp();
 
         let kind = match &scan_type {

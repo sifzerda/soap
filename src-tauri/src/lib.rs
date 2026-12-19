@@ -16,7 +16,9 @@ use database::history::{
     get_scan_report,
 };
 
-use clamav::get_clamav_status;
+use clamav::{get_clamav_status, definition_status, update_definitions};
+
+static MAINTENANCE: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -32,6 +34,8 @@ pub fn run() {
             get_scan_history,
             get_scan_report,
             get_clamav_status,
+            definition_status,
+            update_definitions,
         ])
         .run(tauri::generate_context!())
         .expect("Error while running Soap");

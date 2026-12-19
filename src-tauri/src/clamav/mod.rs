@@ -1,3 +1,4 @@
+pub(crate) mod updates;
 pub(crate) mod client;
 mod models;
 pub(crate) mod stream;
@@ -55,4 +56,17 @@ pub async fn get_clamav_status() -> Result<ClamAVStatus, String> {
     })
     .await
     .map_err(|error| error.to_string())
+}
+#[tauri::command]
+pub async fn definition_status() -> Result<updates::Definitions,String> {
+    tauri::async_runtime::spawn_blocking(|| updates::inspect(&updates::root()?))
+        .await.map_err(|e|e.to_string())?
+}
+
+#[tauri::command]
+pub async fn update_definitions(on_progress: tauri::ipc::Channel<String>) -> Result<updates::Outcome,String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let _lock=crate::MAINTENANCE.try_lock().map_err(|_|"A scan or update is already running.".to_string())?;
+        updates::update(|step| { let _=on_progress.send(step.to_owned()); })
+    }).await.map_err(|e|e.to_string())?
 }

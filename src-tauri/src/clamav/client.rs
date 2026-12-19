@@ -28,7 +28,7 @@ pub(super) fn connect() -> io::Result<TcpStream> {
 
 /* -------------------- COMMAND -------------------- */
 
-fn send_command(command: &str) -> io::Result<String> {
+pub(super) fn send_command(command: &str) -> io::Result<String> {
     let mut stream = connect()?;
 
     stream.write_all(command.as_bytes())?;
