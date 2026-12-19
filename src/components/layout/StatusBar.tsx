@@ -1,13 +1,17 @@
 // src/components/layout/StatusBar.tsx
 
-import { Database, Circle, LoaderCircle } from "lucide-react";
+import { Database, Circle, LoaderCircle, Pause, Gauge, Clock } from "lucide-react";
 import useScanStore from "../../store/useScanStore";
+import { formatTime } from "../../utils/formatTime";
 
 export default function StatusBar() {
     const status = useScanStore((state) => state.status);
     const files = useScanStore((state) => state.progress.files);
+    const speed = useScanStore((state) => state.progress.filesPerSecond);
+    const seconds = useScanStore((state) => Math.floor(state.progress.elapsedMs / 1000));
 
     const scanning = status === "scanning";
+    const paused = status === "paused";
 
     return (
         <footer className="flex h-10 shrink-0 items-center justify-between border-t border-border bg-sidebar px-6 text-xs text-muted">
@@ -15,6 +19,8 @@ export default function StatusBar() {
                 <span className="flex items-center gap-2">
                     {scanning ? (
                         <LoaderCircle size={14} className="animate-spin text-accent" />
+                    ) : paused ? (
+                        <Pause size={14} className="text-amber-400" />
                     ) : (
                         <Circle size={8} className="fill-current text-zinc-500" />
                     )}
@@ -23,9 +29,21 @@ export default function StatusBar() {
                 </span>
 
                 {status !== "idle" && (
-                    <span className="tabular-nums">
-                        {files.toLocaleString()} files
-                    </span>
+                    <>
+                        <span className="tabular-nums">
+                            {files.toLocaleString()} files
+                        </span>
+
+                        <span className="flex items-center gap-2 tabular-nums">
+                            <Gauge size={13} />
+                            {speed.toLocaleString()} files/s avg
+                        </span>
+
+                        <span className="flex items-center gap-2 tabular-nums">
+                            <Clock size={13} />
+                            {formatTime(seconds * 1000)}
+                        </span>
+                    </>
                 )}
 
                 <span className="flex items-center gap-2">

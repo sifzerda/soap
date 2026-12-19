@@ -5,6 +5,7 @@ import { Zap, HardDrive, FolderSearch, FolderOpen, ScanSearch } from "lucide-rea
 import ScanCard from "../components/dashboard/ScanCard";
 import ScanProgress from "../components/scanner/ScanProgress";
 import Panel from "../components/ui/Panel";
+import PerformanceSelector from "../components/scanner/PerformanceSelector";
 
 import useAppStore from "../store/useAppStore";
 import useScanStore from "../store/useScanStore";
@@ -82,6 +83,10 @@ export default function Scan() {
                                 </button>
                             </div>
                         )}
+
+                        <div className="mt-6 border-t border-border pt-6">
+                            <PerformanceSelector />
+                        </div>
 
                         <div className="mt-6 flex items-center justify-between border-t border-border pt-6">
                             <span className="text-xs text-amber-400">

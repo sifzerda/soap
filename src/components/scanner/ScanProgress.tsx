@@ -1,39 +1,82 @@
 // src/components/scanner/ScanProgress.tsx
 
-import { ScanLine, Square, CheckCircle2, CircleX, AlertTriangle, RotateCcw } from "lucide-react";
+import {
+    ScanLine, Square, CheckCircle2, CircleX, AlertTriangle,
+    RotateCcw, Pause, Play, Files, Folder, HardDrive,
+    Gauge, Clock, SkipForward,
+} from "lucide-react";
 
 import Panel from "../ui/Panel";
+import ScanErrors from "./ScanErrors";
+
 import useScanStore from "../../store/useScanStore";
+
 import { formatTime } from "../../utils/formatTime";
+import { formatBytes } from "../../utils/formatBytes";
 
 export default function ScanProgress() {
     const status = useScanStore((state) => state.status);
     const progress = useScanStore((state) => state.progress);
     const cancelling = useScanStore((state) => state.cancelling);
+    const controlling = useScanStore((state) => state.controlling);
     const activeScan = useScanStore((state) => state.activeScan);
+    const startedAt = useScanStore((state) => state.startedAt);
+    const completedAt = useScanStore((state) => state.completedAt);
+
     const cancelScan = useScanStore((state) => state.cancelScan);
+    const pauseScan = useScanStore((state) => state.pauseScan);
+    const resumeScan = useScanStore((state) => state.resumeScan);
     const resetScan = useScanStore((state) => state.resetScan);
 
     const scanning = status === "scanning";
+    const paused = status === "paused";
     const completed = status === "completed";
     const cancelled = status === "cancelled";
+    const failed = status === "failed";
+    const running = scanning || paused;
 
     const statistics = [
-        { label: "Files enumerated", value: progress.files.toLocaleString() },
-        { label: "Folders", value: progress.directories.toLocaleString() },
-        { label: "Skipped", value: progress.skipped.toLocaleString() },
-        { label: "Errors", value: progress.errors.toLocaleString() },
-        { label: "Elapsed", value: formatTime(progress.elapsedMs) },
+        {
+            label: "Files enumerated",
+            value: progress.files.toLocaleString(),
+            icon: Files,
+        },
+        {
+            label: "Directories",
+            value: progress.directories.toLocaleString(),
+            icon: Folder,
+        },
+        {
+            label: "Total size",
+            value: formatBytes(progress.totalBytes),
+            icon: HardDrive,
+        },
+        {
+            label: "Average files/sec",
+            value: progress.filesPerSecond.toLocaleString(),
+            icon: Gauge,
+        },
+        {
+            label: "Active duration",
+            value: formatTime(progress.elapsedMs),
+            icon: Clock,
+        },
+        {
+            label: "Skipped entries",
+            value: progress.skipped.toLocaleString(),
+            icon: SkipForward,
+        },
     ];
 
     return (
         <Panel>
             <div className="flex items-center gap-5">
-                <div className="rounded-xl bg-accent/10 p-4">
+                <div className="rounded-xl bg-background p-4">
                     {scanning && <ScanLine size={32} className="animate-pulse text-accent" />}
+                    {paused && <Pause size={32} className="text-amber-400" />}
                     {completed && <CheckCircle2 size={32} className="text-emerald-400" />}
                     {cancelled && <CircleX size={32} className="text-amber-400" />}
-                    {status === "failed" && <AlertTriangle size={32} className="text-red-400" />}
+                    {failed && <AlertTriangle size={32} className="text-red-400" />}
                 </div>
 
                 <div className="flex-1">
@@ -42,22 +85,36 @@ export default function ScanProgress() {
                     </h2>
 
                     <p className="mt-1 text-sm text-muted">
-                        {scanning && (cancelling ? "Stopping scan..." : "Enumerating files...")}
-                        {completed && "File enumeration completed."}
-                        {cancelled && "Scan cancelled."}
-                        {status === "failed" && "Scan failed."}
+                        {cancelling && "Stopping scan..."}
+                        {!cancelling && scanning && "Enumerating files..."}
+                        {!cancelling && paused && "Scan paused"}
+                        {completed && "File enumeration completed"}
+                        {cancelled && "Scan cancelled"}
+                        {failed && "Scan failed"}
                     </p>
                 </div>
 
-                {scanning ? (
-                    <button
-                        onClick={cancelScan}
-                        disabled={cancelling}
-                        className="flex items-center gap-2 rounded-lg border border-red-400/30 bg-red-400/10 px-5 py-3 text-sm text-red-400 hover:bg-red-400/20"
-                    >
-                        <Square size={16} />
-                        {cancelling ? "Stopping" : "Cancel"}
-                    </button>
+                {running ? (
+                    <div className="flex gap-3">
+                        <button
+                            onClick={paused ? resumeScan : pauseScan}
+                            disabled={cancelling || controlling}
+                            className="flex items-center gap-2 rounded-lg border border-border bg-hover px-4 py-3 text-sm hover:text-accent"
+                        >
+                            {paused ? <Play size={16} /> : <Pause size={16} />}
+
+                            {paused ? "Resume" : "Pause"}
+                        </button>
+
+                        <button
+                            onClick={cancelScan}
+                            disabled={cancelling}
+                            className="flex items-center gap-2 rounded-lg border border-red-400/30 bg-red-400/10 px-4 py-3 text-sm text-red-400 hover:bg-red-400/20"
+                        >
+                            <Square size={16} />
+                            Cancel
+                        </button>
+                    </div>
                 ) : (
                     <button
                         onClick={resetScan}
@@ -70,8 +127,13 @@ export default function ScanProgress() {
             </div>
 
             <div className="mt-7 h-1.5 overflow-hidden rounded-full bg-background">
-                {scanning && (
-                    <div className="scan-progress h-full w-1/3 rounded-full bg-accent" />
+                {running && (
+                    <div
+                        className={`scan-progress h-full w-1/3 rounded-full ${
+                            paused ? "bg-amber-400" : "bg-accent"
+                        }`}
+                        style={{ animationPlayState: paused ? "paused" : "running" }}
+                    />
                 )}
 
                 {completed && (
@@ -79,23 +141,31 @@ export default function ScanProgress() {
                 )}
             </div>
 
-            <div className="mt-7 grid grid-cols-5 gap-3">
-                {statistics.map(({ label, value }) => (
-                    <div key={label} className="rounded-lg bg-background p-4">
-                        <p className="text-xs text-muted">{label}</p>
+            <div className="mt-7 grid grid-cols-3 gap-4">
+                {statistics.map(({ label, value, icon: Icon }) => (
+                    <div key={label} className="rounded-xl border border-border bg-background p-5">
+                        <div className="mb-3 flex items-center justify-between">
+                            <p className="text-xs text-muted">{label}</p>
 
-                        <p className="mt-2 text-lg font-semibold tabular-nums">
+                            <Icon size={17} className="text-accent" />
+                        </div>
+
+                        <p className="text-xl font-semibold tabular-nums">
                             {value}
                         </p>
                     </div>
                 ))}
             </div>
 
-            {scanning && (
-                <div className="mt-6 min-w-0">
-                    <p className="mb-2 text-xs text-muted">
-                        Current path
-                    </p>
+            {running && (
+                <div className="mt-6">
+                    <div className="mb-2 flex justify-between text-xs text-muted">
+                        <span>Current path</span>
+
+                        <span>
+                            {progress.errors.toLocaleString()} errors
+                        </span>
+                    </div>
 
                     <p
                         title={progress.currentFile}
@@ -106,8 +176,51 @@ export default function ScanProgress() {
                 </div>
             )}
 
+            {!running && (
+                <>
+                    <div className="mt-6 space-y-3 border-t border-border pt-6">
+                        <h3 className="mb-4 font-medium">
+                            Scan summary
+                        </h3>
+
+                        <div className="flex justify-between text-sm">
+                            <span className="text-muted">Started</span>
+
+                            <span>
+                                {startedAt ? new Date(startedAt).toLocaleString() : "—"}
+                            </span>
+                        </div>
+
+                        <div className="flex justify-between text-sm">
+                            <span className="text-muted">Finished</span>
+
+                            <span>
+                                {completedAt ? new Date(completedAt).toLocaleString() : "—"}
+                            </span>
+                        </div>
+
+                        <div className="flex justify-between text-sm">
+                            <span className="text-muted">Filesystem errors</span>
+
+                            <span>{progress.errors.toLocaleString()}</span>
+                        </div>
+
+                        <div className="flex justify-between text-sm">
+                            <span className="text-muted">Malware detection</span>
+
+                            <span className="text-amber-400">Unavailable</span>
+                        </div>
+                    </div>
+
+                    <ScanErrors
+                        errors={progress.errorDetails}
+                        total={progress.errors}
+                    />
+                </>
+            )}
+
             <p className="mt-6 text-xs text-amber-400">
-                File enumeration only. Malware detection is not yet enabled.
+                File enumeration only. File contents have not been checked for malware.
             </p>
         </Panel>
     );

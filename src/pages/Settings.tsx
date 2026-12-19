@@ -2,6 +2,7 @@
 
 import { Bubbles, PanelLeft } from "lucide-react";
 import Panel from "../components/ui/Panel";
+import PerformanceSelector from "../components/scanner/PerformanceSelector";
 import useAppStore from "../store/useAppStore";
 
 export default function Settings() {
@@ -11,23 +12,23 @@ export default function Settings() {
     return (
         <div className="space-y-6">
             <Panel>
-                <h2 className="mb-6 text-lg font-semibold">
-                    Appearance
-                </h2>
+                <h2 className="mb-2 text-lg font-semibold">Scanner</h2>
+                <p className="mb-6 text-sm text-muted">Configure resource usage for future scans.</p>
+
+                <PerformanceSelector />
+            </Panel>
+            <Panel>
+                <h2 className="mb-6 text-lg font-semibold">Appearance</h2>
 
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-4">
                         <PanelLeft size={22} className="text-accent" />
 
                         <div>
-                            <h3 className="text-sm font-medium">
-                                Compact sidebar
-                            </h3>
-
-                            <p className="mt-1 text-xs text-muted">
-                                Display navigation icons without labels.
-                            </p>
-                        </div>
+                            <h3 className="text-sm font-medium">Compact sidebar</h3>
+                            <p className="mt-1 text-xs text-muted">Display navigation icons without labels.</p>
+                      
+                       </div>
                     </div>
 
                     <button

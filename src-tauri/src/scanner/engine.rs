@@ -1,15 +1,25 @@
 use std::{
     fs,
-    path::PathBuf,
+    io,
+    path::{Path, PathBuf},
     sync::atomic::{AtomicU8, Ordering},
+    thread,
     time::{Duration, Instant},
 };
 
 use tauri::ipc::Channel;
 
-use super::models::ScanProgress;
+use super::{
+    models::{PerformanceMode, ScanError, ScanProgress},
+    CANCELLED,
+    PAUSED,
+};
 
-const UPDATE_INTERVAL: Duration = Duration::from_millis(150);
+const UPDATE_INTERVAL: Duration = Duration::from_millis(200);
+const MAX_ERROR_DETAILS: usize = 100;
+const PAUSE_INTERVAL: Duration = Duration::from_millis(100);
+
+/* -------------------- REPARSE POINTS -------------------- */
 
 #[cfg(target_os = "windows")]
 fn is_reparse_point(metadata: &fs::Metadata) -> bool {
@@ -25,27 +35,119 @@ fn is_reparse_point(metadata: &fs::Metadata) -> bool {
     metadata.file_type().is_symlink()
 }
 
+/* -------------------- ERROR REPORTING -------------------- */
+
+fn record_error(progress: &mut ScanProgress, path: &Path, error: io::Error) {
+    progress.errors += 1;
+
+    if progress.error_details.len() < MAX_ERROR_DETAILS {
+        progress.error_details.push(ScanError {
+            path: path.to_string_lossy().into_owned(),
+            message: error.to_string(),
+        });
+    }
+}
+
+/* -------------------- PERFORMANCE -------------------- */
+
+fn throttle(mode: &PerformanceMode, processed: u64) {
+    match mode {
+        PerformanceMode::Low if processed % 100 == 0 => {
+            thread::sleep(Duration::from_millis(10));
+        }
+
+        PerformanceMode::Balanced if processed % 500 == 0 => {
+            thread::sleep(Duration::from_millis(2));
+        }
+
+        _ => {}
+    }
+}
+
+/* -------------------- SCAN CONTROL -------------------- */
+
+fn check_control(state: &AtomicU8, paused_time: &mut Duration) -> bool {
+    if state.load(Ordering::Acquire) == PAUSED {
+        let pause_start = Instant::now();
+
+        while state.load(Ordering::Acquire) == PAUSED {
+            thread::sleep(PAUSE_INTERVAL);
+        }
+
+        *paused_time += pause_start.elapsed();
+    }
+
+    state.load(Ordering::Acquire) != CANCELLED
+}
+
+/* -------------------- STATISTICS -------------------- */
+
+fn update_statistics(
+    progress: &mut ScanProgress,
+    start: Instant,
+    paused_time: Duration,
+) {
+    let elapsed = start.elapsed().saturating_sub(paused_time);
+    let seconds = elapsed.as_secs_f64();
+
+    progress.elapsed_ms = elapsed.as_millis() as u64;
+
+    progress.files_per_second = if seconds > 0.0 {
+        (progress.files as f64 / seconds).round()
+    } else {
+        0.0
+    };
+}
+
+/* -------------------- PROGRESS UPDATES -------------------- */
+
+fn send_progress(
+    progress: &ScanProgress,
+    channel: &Channel<ScanProgress>,
+) -> Result<(), String> {
+    let snapshot = ScanProgress {
+        files: progress.files,
+        directories: progress.directories,
+        skipped: progress.skipped,
+        errors: progress.errors,
+        total_bytes: progress.total_bytes,
+        files_per_second: progress.files_per_second,
+        current_file: progress.current_file.clone(),
+        elapsed_ms: progress.elapsed_ms,
+        cancelled: progress.cancelled,
+        error_details: Vec::new(),
+    };
+
+    channel.send(snapshot).map_err(|error| error.to_string())
+}
+
+/* -------------------- FILESYSTEM SCANNER -------------------- */
+
 pub fn scan(
     targets: Vec<PathBuf>,
     state: &AtomicU8,
     channel: Channel<ScanProgress>,
+    performance: PerformanceMode,
 ) -> Result<ScanProgress, String> {
     let start = Instant::now();
-    let mut last_update = Instant::now();
 
+    let mut last_update = Instant::now();
+    let mut paused_time = Duration::ZERO;
     let mut progress = ScanProgress::default();
     let mut pending = targets;
+    let mut processed = 0_u64;
 
     'scan: while let Some(directory) = pending.pop() {
-        if state.load(Ordering::Acquire) == 2 {
+        if !check_control(state, &mut paused_time) {
             progress.cancelled = true;
             break;
         }
 
         let metadata = match fs::symlink_metadata(&directory) {
             Ok(metadata) => metadata,
-            Err(_) => {
-                progress.errors += 1;
+
+            Err(error) => {
+                record_error(&mut progress, &directory, error);
                 continue;
             }
         };
@@ -57,8 +159,9 @@ pub fn scan(
 
         let entries = match fs::read_dir(&directory) {
             Ok(entries) => entries,
-            Err(_) => {
-                progress.errors += 1;
+
+            Err(error) => {
+                record_error(&mut progress, &directory, error);
                 continue;
             }
         };
@@ -66,23 +169,29 @@ pub fn scan(
         progress.directories += 1;
 
         for entry in entries {
-            if state.load(Ordering::Acquire) == 2 {
+            if !check_control(state, &mut paused_time) {
                 progress.cancelled = true;
                 break 'scan;
             }
 
+            processed += 1;
+
+            throttle(&performance, processed);
+
             let entry = match entry {
                 Ok(entry) => entry,
-                Err(_) => {
-                    progress.errors += 1;
+
+                Err(error) => {
+                    record_error(&mut progress, &directory, error);
                     continue;
                 }
             };
 
             let metadata = match entry.metadata() {
                 Ok(metadata) => metadata,
-                Err(_) => {
-                    progress.errors += 1;
+
+                Err(error) => {
+                    record_error(&mut progress, &entry.path(), error);
                     continue;
                 }
             };
@@ -96,21 +205,30 @@ pub fn scan(
                 pending.push(entry.path());
             } else if metadata.is_file() {
                 progress.files += 1;
+
+                progress.total_bytes = progress
+                    .total_bytes
+                    .saturating_add(metadata.len());
             }
 
             if last_update.elapsed() >= UPDATE_INTERVAL {
                 progress.current_file = entry.path().to_string_lossy().into_owned();
-                progress.elapsed_ms = start.elapsed().as_millis() as u64;
 
-                channel.send(progress.clone())
-                    .map_err(|error| error.to_string())?;
+                update_statistics(&mut progress, start, paused_time);
+
+                send_progress(&progress, &channel)?;
 
                 last_update = Instant::now();
             }
         }
     }
 
-    progress.elapsed_ms = start.elapsed().as_millis() as u64;
+    if state.load(Ordering::Acquire) == CANCELLED {
+        progress.cancelled = true;
+    }
+
+    update_statistics(&mut progress, start, paused_time);
+
     progress.current_file.clear();
 
     Ok(progress)
