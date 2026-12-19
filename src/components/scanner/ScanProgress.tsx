@@ -1,5 +1,8 @@
+import EngineStatistics from "./EngineStatistics";
 // src/components/scanner/ScanProgress.tsx
 
+import { Fingerprint, Bug, Database } from "lucide-react";
+import DetectionResults from "./DetectionResults";
 import {
     ScanLine, Square, CheckCircle2, CircleX, AlertTriangle,
     RotateCcw, Pause, Play, Files, Folder, HardDrive,
@@ -66,6 +69,21 @@ export default function ScanProgress() {
             value: progress.skipped.toLocaleString(),
             icon: SkipForward,
         },
+        {
+            label: "Files hashed",
+            value: progress.detection.hashed.toLocaleString(),
+            icon: Fingerprint,
+        },
+        {
+            label: "Data hashed",
+            value: formatBytes(progress.detection.bytesHashed),
+            icon: Database,
+        },
+        {
+            label: "Malware matches",
+            value: progress.detection.malwareCount.toLocaleString(),
+            icon: Bug,
+        },
     ];
 
     return (
@@ -86,9 +104,9 @@ export default function ScanProgress() {
 
                     <p className="mt-1 text-sm text-muted">
                         {cancelling && "Stopping scan..."}
-                        {!cancelling && scanning && "Enumerating files..."}
+                        {!cancelling && scanning && "Scanning files and checking signatures..."}
                         {!cancelling && paused && "Scan paused"}
-                        {completed && "File enumeration completed"}
+                        {completed && "Scan completed"}
                         {cancelled && "Scan cancelled"}
                         {failed && "Scan failed"}
                     </p>
@@ -129,9 +147,8 @@ export default function ScanProgress() {
             <div className="mt-7 h-1.5 overflow-hidden rounded-full bg-background">
                 {running && (
                     <div
-                        className={`scan-progress h-full w-1/3 rounded-full ${
-                            paused ? "bg-amber-400" : "bg-accent"
-                        }`}
+                        className={`scan-progress h-full w-1/3 rounded-full ${paused ? "bg-amber-400" : "bg-accent"
+                            }`}
                         style={{ animationPlayState: paused ? "paused" : "running" }}
                     />
                 )}
@@ -176,6 +193,7 @@ export default function ScanProgress() {
                 </div>
             )}
 
+            <EngineStatistics detection={progress.detection} />
             {!running && (
                 <>
                     <div className="mt-6 space-y-3 border-t border-border pt-6">
@@ -206,21 +224,28 @@ export default function ScanProgress() {
                         </div>
 
                         <div className="flex justify-between text-sm">
-                            <span className="text-muted">Malware detection</span>
+                            <span className="text-muted">Detection engine</span>
+                            <span>{progress.detection.clamav?.scanned ? "SHA-256 + ClamAV" : "SHA-256"}</span>
+                        </div>
 
-                            <span className="text-amber-400">Unavailable</span>
+                        <div className="flex justify-between text-sm">
+                            <span className="text-muted">Oversized files excluded</span>
+                            <span>{progress.detection.oversized.toLocaleString()}</span>
+                        </div>
+
+                        <div className="flex justify-between text-sm">
+                            <span className="text-muted">Hashing errors</span>
+                            <span>{progress.detection.hashErrors.toLocaleString()}</span>
                         </div>
                     </div>
 
-                    <ScanErrors
-                        errors={progress.errorDetails}
-                        total={progress.errors}
-                    />
+                    {!failed && <DetectionResults detection={progress.detection} />}
+                    <ScanErrors errors={progress.errorDetails} total={progress.errors} />
                 </>
             )}
 
             <p className="mt-6 text-xs text-amber-400">
-                File enumeration only. File contents have not been checked for malware.
+                Review engine coverage and skipped files before relying on this report.
             </p>
         </Panel>
     );

@@ -9,8 +9,9 @@ import useScanStore from "../store/useScanStore";
 
 export default function Dashboard() {
     const selectScan = useAppStore((state) => state.selectScan);
-    const files = useScanStore((state) => state.progress.files);
     const status = useScanStore((state) => state.status);
+    const malwareCount = useScanStore((state) => state.progress.detection.malwareCount);
+    const hashed = useScanStore((state) => state.progress.detection.hashed);
 
     return (
         <div className="space-y-7">
@@ -27,17 +28,15 @@ export default function Dashboard() {
                             SYSTEM SECURITY
                         </p>
 
-                        <h2 className="text-2xl font-semibold">{status === "scanning" ? "Scan in progress" : "Filesystem scanner ready"}</h2>
+                        <h2 className="text-2xl font-semibold">{status === "scanning" ? "Scan in progress" : status === "paused" ? "Scan paused" : malwareCount > 0 ? "Malware signatures detected" : "Ready to scan"}</h2>
 
                         <p className="mt-2 text-sm text-muted">
-                            File enumeration available. Malware detection is under development.
+                            SHA-256 matching and optional local ClamAV inspection.
                         </p>
                     </div>
 
-                    <button
-                        onClick={() => selectScan("quick")}
-                        className="flex items-center gap-2 rounded-lg bg-accent px-5 py-3 text-sm font-semibold text-zinc-950 hover:bg-cyan-300"
-                    >
+                    <button onClick={() => selectScan("quick")}
+                        className="flex items-center gap-2 rounded-lg bg-accent px-5 py-3 text-sm font-semibold text-zinc-950 hover:bg-cyan-300">
                         <Zap size={18} />
                         Quick Scan
                     </button>
@@ -45,16 +44,14 @@ export default function Dashboard() {
             </Panel>
 
             <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-                <StatCard icon={Files} label="Files enumerated" value={status === "idle" ? "—" : files.toLocaleString()} />
-                <StatCard icon={Bug} label="Threats detected" value="—" color="text-red-400" />
+                <StatCard icon={Files} label="Files hashed" value={status === "idle" ? "—" : hashed.toLocaleString()} />
+                <StatCard icon={Bug} label="Malware matches" value={status === "idle" ? "—" : malwareCount.toLocaleString()} color="text-red-400" />
                 <StatCard icon={Archive} label="Quarantined" value="—" color="text-amber-400" />
                 <StatCard icon={Clock} label="Scan status" value={status} color="text-violet-400" />
             </div>
 
             <section>
-                <h2 className="mb-4 text-lg font-semibold">
-                    Scan options
-                </h2>
+                <h2 className="mb-4 text-lg font-semibold">Scan options</h2>
 
                 <div className="grid grid-cols-3 gap-4">
                     <ScanCard

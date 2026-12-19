@@ -7,8 +7,10 @@ import { open } from "@tauri-apps/plugin-dialog";
 import useSettingsStore from "./useSettingsStore";
 
 import type { ScanStatus, ScanType } from "../types/app";
-import type { ScanProgress } from "../types/scanner";
+import type { ScanProgress, ScanResult } from "../types/scanner";
 import { INITIAL_PROGRESS } from "../types/scanner";
+
+/* -------------------- TYPES -------------------- */
 
 interface ScanState {
     status: ScanStatus;
@@ -29,7 +31,11 @@ interface ScanState {
     resetScan: () => void;
 }
 
+/* -------------------- SCAN IDENTIFIER -------------------- */
+
 let scanId = 0;
+
+/* -------------------- SCANNER STORE -------------------- */
 
 const useScanStore = create<ScanState>((set, get) => ({
     status: "idle",
@@ -64,7 +70,7 @@ const useScanStore = create<ScanState>((set, get) => ({
 
     startScan: async (type) => {
         const { status, customPath } = get();
-        const { performance } = useSettingsStore.getState();
+        const { performance, maxFileSizeMb, enableClamAV } = useSettingsStore.getState();
 
         if (status === "scanning" || status === "paused") return;
 
@@ -86,34 +92,45 @@ const useScanStore = create<ScanState>((set, get) => ({
             error: null,
         });
 
+        /* -------------------- LIVE PROGRESS -------------------- */
+
         const channel = new Channel<ScanProgress>();
 
         channel.onmessage = (progress) => {
-            const status = get().status;
-
             if (id !== scanId) return;
+
+            const { status } = get();
 
             if (status === "scanning" || status === "paused") {
                 set({ progress });
             }
         };
 
+        /* -------------------- EXECUTE SCAN -------------------- */
+
         try {
-            const result = await invoke<ScanProgress>("start_scan", {
+            const result = await invoke<ScanResult>("start_scan", {
                 scanType: type,
                 customPath: type === "custom" ? customPath : null,
                 performance,
+                maxFileSizeMb,
+                enableClamav: enableClamAV,
                 onProgress: channel,
             });
 
             if (id !== scanId) return;
 
+            /* -------------------- SCAN COMPLETED -------------------- */
+
             set({
-                progress: result,
-                status: result.cancelled ? "cancelled" : "completed",
+                progress: result.progress,
+                status: result.progress.cancelled ? "cancelled" : "completed",
                 cancelling: false,
                 controlling: false,
                 completedAt: Date.now(),
+                error: result.historyError
+                    ? `Scan finished, but history could not be saved. ${result.historyError}`
+                    : null,
             });
         } catch (error) {
             if (id !== scanId) return;
@@ -195,7 +212,10 @@ const useScanStore = create<ScanState>((set, get) => ({
             }
         } catch (error) {
             if (id === scanId) {
-                set({ error: String(error), cancelling: false });
+                set({
+                    error: String(error),
+                    cancelling: false,
+                });
             }
         }
     },

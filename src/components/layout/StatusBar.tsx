@@ -48,7 +48,7 @@ export default function StatusBar() {
 
                 <span className="flex items-center gap-2">
                     <Database size={13} />
-                    Definitions unavailable
+                    2 embedded signatures
                 </span>
             </div>
 

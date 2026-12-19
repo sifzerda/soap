@@ -5,21 +5,42 @@ import { persist } from "zustand/middleware";
 
 import type { PerformanceMode } from "../types/scanner";
 
+/* -------------------- TYPES -------------------- */
+
 interface SettingsState {
     performance: PerformanceMode;
+    maxFileSizeMb: number;
+    enableClamAV: boolean;
+
     setPerformance: (performance: PerformanceMode) => void;
+    setMaxFileSizeMb: (maxFileSizeMb: number) => void;
+    setEnableClamAV: (enableClamAV: boolean) => void;
 }
+
+/* -------------------- SETTINGS STORE -------------------- */
 
 const useSettingsStore = create<SettingsState>()(
     persist(
         (set) => ({
             performance: "balanced",
+            maxFileSizeMb: 100,
+            enableClamAV: true,
+
+            /* -------------------- PERFORMANCE -------------------- */
 
             setPerformance: (performance) => set({ performance }),
+
+            /* -------------------- FILE SIZE -------------------- */
+
+            setMaxFileSizeMb: (maxFileSizeMb) => set({
+                maxFileSizeMb: Math.min(1024, Math.max(1, Math.round(maxFileSizeMb))),
+            }),
+
+            /* -------------------- CLAMAV -------------------- */
+
+            setEnableClamAV: (enableClamAV) => set({ enableClamAV }),
         }),
-        {
-            name: "soap-settings",
-        }
+        { name: "soap-settings" }
     )
 );
 

@@ -1,3 +1,4 @@
+import useSettingsStore from "../../store/useSettingsStore";
 // src/components/settings/ClamAVSettings.tsx
 
 import { useEffect } from "react";
@@ -16,6 +17,8 @@ import Panel from "../ui/Panel";
 import useClamAVStore from "../../store/useClamAVStore";
 
 export default function ClamAVSettings() {
+    const enabled = useSettingsStore((state) => state.enableClamAV);
+    const toggle = useSettingsStore((state) => state.setEnableClamAV);
     const status = useClamAVStore((state) => state.status);
     const loading = useClamAVStore((state) => state.loading);
     const error = useClamAVStore((state) => state.error);
@@ -123,10 +126,14 @@ export default function ClamAVSettings() {
                 </div>
             )}
 
-            <p className="mt-5 text-xs leading-5 text-muted">
-                Engine connectivity is available. Integration with file scanning
-                will be enabled in the next stage.
-            </p>
+            <label className="mt-5 flex cursor-pointer items-center justify-between gap-4 border-t border-border pt-5">
+                <span>
+                    Use ClamAV for future scans
+                    <span className="mt-1 block text-xs text-muted">Files up to 100 MiB are eligible within your configured size limit.</span>
+                </span>
+                <input type="checkbox" className="size-5 accent-cyan-400" checked={enabled} onChange={(event) => toggle(event.target.checked)} />
+            </label>
+            {enabled && !running && !loading && <p className="mt-3 text-sm text-amber-400">Only hash matching will run while ClamAV is unavailable.</p>}
         </Panel>
     );
 }

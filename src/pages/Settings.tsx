@@ -5,6 +5,7 @@ import Panel from "../components/ui/Panel";
 import PerformanceSelector from "../components/scanner/PerformanceSelector";
 import useAppStore from "../store/useAppStore";
 import ClamAVSettings from "../components/settings/ClamAVSettings";
+import ScanLimitSelector from "../components/scanner/ScanLimitSelector";
 
 export default function Settings() {
     const collapsed = useAppStore((state) => state.sidebarCollapsed);
@@ -18,6 +19,9 @@ export default function Settings() {
                 <p className="mb-6 text-sm text-muted">Configure resource usage for future scans.</p>
 
                 <PerformanceSelector />
+                <div className="mt-6 border-t border-border pt-6">
+                    <ScanLimitSelector />
+                </div>
             </Panel>
             <Panel>
                 <h2 className="mb-6 text-lg font-semibold">Appearance</h2>
@@ -29,8 +33,8 @@ export default function Settings() {
                         <div>
                             <h3 className="text-sm font-medium">Compact sidebar</h3>
                             <p className="mt-1 text-xs text-muted">Display navigation icons without labels.</p>
-                      
-                       </div>
+
+                        </div>
                     </div>
 
                     <button

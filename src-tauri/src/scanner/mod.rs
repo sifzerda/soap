@@ -42,6 +42,7 @@ pub async fn start_scan(
     custom_path: Option<String>,
     performance: PerformanceMode,
     max_file_size_mb: u64,
+    enable_clamav: bool,
     on_progress: Channel<ScanProgress>,
     state: State<'_, ScannerState>,
 ) -> Result<ScanResult, String> {
@@ -64,24 +65,11 @@ pub async fn start_scan(
 
         let targets = targets::get_targets(scan_type, custom_path)?;
 
-        let progress = engine::scan(
-            targets.clone(),
-            &guard.0,
-            on_progress,
-            performance,
-            max_file_size_mb,
-        )?;
+        let progress = engine::scan(targets.clone(), &guard.0, on_progress, performance, max_file_size_mb, enable_clamav,)?;
 
         let finished = timestamp();
 
-        let history_error = save_scan(
-            &app,
-            kind,
-            started,
-            finished,
-            &targets,
-            &progress,
-        ).err();
+        let history_error = save_scan(&app, kind, started, finished, &targets, &progress).err();
 
         Ok::<ScanResult, String>(ScanResult {
             progress,
@@ -96,7 +84,8 @@ pub async fn start_scan(
 
 #[tauri::command]
 pub fn pause_scan(state: State<'_, ScannerState>) -> bool {
-    state.status
+    state
+        .status
         .compare_exchange(SCANNING, PAUSED, Ordering::AcqRel, Ordering::Acquire)
         .is_ok()
 }
@@ -105,7 +94,8 @@ pub fn pause_scan(state: State<'_, ScannerState>) -> bool {
 
 #[tauri::command]
 pub fn resume_scan(state: State<'_, ScannerState>) -> bool {
-    state.status
+    state
+        .status
         .compare_exchange(PAUSED, SCANNING, Ordering::AcqRel, Ordering::Acquire)
         .is_ok()
 }
@@ -114,12 +104,15 @@ pub fn resume_scan(state: State<'_, ScannerState>) -> bool {
 
 #[tauri::command]
 pub fn cancel_scan(state: State<'_, ScannerState>) -> bool {
-    state.status
-        .fetch_update(Ordering::AcqRel, Ordering::Acquire, |current| {
-            match current {
+    state
+        .status
+        .fetch_update(
+            Ordering::AcqRel,
+            Ordering::Acquire,
+            |current| match current {
                 SCANNING | PAUSED => Some(CANCELLED),
                 _ => None,
-            }
-        })
+            },
+        )
         .is_ok()
 }

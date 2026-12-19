@@ -1,10 +1,31 @@
 // src/types/scanner.ts
 
 export type PerformanceMode = "low" | "balanced" | "high";
+export type DetectionCategory = "malware" | "test";
 
 export interface ScanError {
     path: string;
     message: string;
+}
+
+export interface Detection {
+    name: string;
+    category: DetectionCategory;
+    path: string;
+    hash: string;
+    size: number;
+    source: string;
+}
+
+export interface DetectionStats {
+    clamav?: ClamStats;
+    hashed: number;
+    bytesHashed: number;
+    oversized: number;
+    hashErrors: number;
+    malwareCount: number;
+    testCount: number;
+    detections: Detection[];
 }
 
 export interface ScanProgress {
@@ -18,6 +39,7 @@ export interface ScanProgress {
     elapsedMs: number;
     cancelled: boolean;
     errorDetails: ScanError[];
+    detection: DetectionStats;
 }
 
 export const INITIAL_PROGRESS: ScanProgress = {
@@ -31,4 +53,29 @@ export const INITIAL_PROGRESS: ScanProgress = {
     elapsedMs: 0,
     cancelled: false,
     errorDetails: [],
+
+    detection: {
+        hashed: 0,
+        bytesHashed: 0,
+        oversized: 0,
+        hashErrors: 0,
+        malwareCount: 0,
+        testCount: 0,
+        detections: [],
+    },
 };
+export interface ScanResult {
+    progress: ScanProgress;
+    historyError: string | null;
+}
+
+export interface ClamStats {
+    enabled: boolean;
+    available: boolean;
+    scanned: number;
+    matches: number;
+    errors: number;
+    excluded: number;
+    limited: number;
+    lastError: string | null;
+}

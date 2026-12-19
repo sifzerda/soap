@@ -28,4 +28,17 @@ pub struct DetectionStats {
     pub malware_count: u64,
     pub test_count: u64,
     pub detections: Vec<Detection>,
+    pub clamav: ClamStats,
+}
+#[derive(Debug, Clone, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ClamStats {
+    pub enabled: bool,
+    pub available: bool,
+    pub scanned: u64,
+    pub matches: u64,
+    pub errors: u64,
+    pub excluded: u64,
+    pub limited: u64,
+    pub last_error: Option<String>,
 }

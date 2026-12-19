@@ -13,7 +13,7 @@ const MAX_RESPONSE_SIZE: u64 = 4096;
 
 /* -------------------- CONNECTION -------------------- */
 
-fn connect() -> io::Result<TcpStream> {
+pub(super) fn connect() -> io::Result<TcpStream> {
     let address = ADDRESS
         .parse::<SocketAddr>()
         .map_err(|error| io::Error::new(io::ErrorKind::InvalidInput, error))?;

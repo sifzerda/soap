@@ -96,3 +96,79 @@ mod tests {
         assert_eq!(stats.hashed, 1);
     }
 }
+use crate::clamav::stream::ClamVerdict;
+use hasher::ClamOutcome;
+
+pub fn inspect_file(path: &Path, hash: String, size: u64, outcome: ClamOutcome, stats: &mut DetectionStats) {
+    let name = match outcome {
+        ClamOutcome::Disabled => None,
+        ClamOutcome::Excluded => { stats.clamav.excluded += 1; None }
+        ClamOutcome::Error(message) => {
+            stats.clamav.errors += 1;
+            stats.clamav.last_error = Some(message);
+            None
+        }
+        ClamOutcome::Verdict(ClamVerdict::LimitExceeded(message)) => {
+            stats.clamav.limited += 1;
+            stats.clamav.last_error = Some(message);
+            None
+        }
+        ClamOutcome::Verdict(ClamVerdict::NoMatch) => {
+            stats.clamav.scanned += 1;
+            None
+        }
+        ClamOutcome::Verdict(ClamVerdict::Found(name)) => {
+            stats.clamav.scanned += 1;
+            stats.clamav.matches += 1;
+            Some(name)
+        }
+    };
+
+    let Some(name) = name else {
+        return inspect_hash(path, hash, size, stats);
+    };
+
+    let before = stats.detections.len();
+    let known = signatures::lookup(&hash).is_some();
+    inspect_hash(path, hash.clone(), size, stats);
+    if known {
+        if let Some(item) = stats.detections.get_mut(before) {
+            item.source = "Soap SHA-256 + ClamAV".into();
+            item.name = format!("{} / {name}", item.name);
+        }
+        return;
+    }
+
+    let category = if name.to_ascii_lowercase().contains("eicar") {
+        stats.test_count += 1;
+        DetectionCategory::Test
+    } else {
+        stats.malware_count += 1;
+        DetectionCategory::Malware
+    };
+    if before < MAX_DETECTION_DETAILS {
+        stats.detections.push(Detection {
+            category, name, hash, size, source: "ClamAV".into(),
+            path: path.to_string_lossy().into_owned(),
+        });
+    }
+}
+
+#[cfg(test)]
+mod combined_tests {
+    use super::*;
+    #[test]
+    fn shared_match_counts_once() {
+        let mut stats = DetectionStats::default();
+        inspect_file(Path::new("fixture"), signatures::SIGNATURES[0].hash.into(), 68,
+            ClamOutcome::Verdict(ClamVerdict::Found("Eicar-Test".into())), &mut stats);
+        assert_eq!((stats.test_count, stats.malware_count, stats.clamav.matches, stats.detections.len()), (1,0,1,1));
+    }
+    #[test]
+    fn fallback_keeps_hash_match() {
+        let mut stats = DetectionStats::default();
+        inspect_file(Path::new("fixture"), signatures::SIGNATURES[1].hash.into(), 1,
+            ClamOutcome::Error("offline".into()), &mut stats);
+        assert_eq!((stats.hashed, stats.malware_count, stats.clamav.errors, stats.clamav.scanned), (1,1,1,0));
+    }
+}

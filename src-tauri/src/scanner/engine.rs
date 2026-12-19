@@ -1,8 +1,10 @@
 use crate::detection::{
     hasher::{BUFFER_SIZE, HashResult, hash_file},
-    inspect_hash,
+    inspect_file,
     models::DetectionStats,
 };
+
+use crate::clamav::client;
 
 use std::{
     fs, io,
@@ -101,10 +103,7 @@ fn update_statistics(progress: &mut ScanProgress, start: Instant, paused_time: D
 
 /* -------------------- PROGRESS UPDATES -------------------- */
 
-fn send_progress(
-    progress: &ScanProgress,
-    channel: &Channel<ScanProgress>,
-) -> Result<(), String> {
+fn send_progress(progress: &ScanProgress, channel: &Channel<ScanProgress>) -> Result<(), String> {
     let snapshot = ScanProgress {
         files: progress.files,
         directories: progress.directories,
@@ -125,6 +124,7 @@ fn send_progress(
             malware_count: progress.detection.malware_count,
             test_count: progress.detection.test_count,
             detections: Vec::new(),
+            clamav: progress.detection.clamav.clone(),
         },
     };
 
@@ -139,6 +139,7 @@ pub fn scan(
     channel: Channel<ScanProgress>,
     performance: PerformanceMode,
     max_file_size_mb: u64,
+    enable_clamav: bool,
 ) -> Result<ScanProgress, String> {
     let start = Instant::now();
 
@@ -149,6 +150,25 @@ pub fn scan(
     let mut processed = 0_u64;
     let mut buffer = vec![0_u8; BUFFER_SIZE];
     let max_bytes = max_file_size_mb.clamp(1, 1024) * 1024 * 1024;
+
+    /* -------------------- CLAMAV INITIALISATION -------------------- */
+
+    progress.detection.clamav.enabled = enable_clamav;
+
+    let mut consecutive_clam_errors = 0_u32;
+
+    if enable_clamav {
+        match client::ping().and_then(|_| client::version()) {
+            Ok(_) => {
+                progress.detection.clamav.available = true;
+            }
+
+            Err(error) => {
+                progress.detection.clamav.available = false;
+                progress.detection.clamav.last_error = Some(error.to_string());
+            }
+        }
+    }
 
     'scan: while let Some(directory) = pending.pop() {
         if !check_control(state, &mut paused_time) {
@@ -234,13 +254,26 @@ pub fn scan(
                         last_update = Instant::now();
                     }
 
-                    let result = hash_file(&path, &mut buffer, max_bytes, || {
+                    let result = hash_file(&path, &mut buffer, max_bytes, progress.detection.clamav.available, || {
                         check_control(state, &mut paused_time)
                     });
 
                     match result {
-                        Ok(HashResult::Completed { hash, bytes }) => {
-                            inspect_hash(&path, hash, bytes, &mut progress.detection);
+                        Ok(HashResult::Completed { hash, bytes, clamav }) => {
+                            let stats = &mut progress.detection;
+                            let errors = stats.clamav.errors;
+                            let scans = stats.clamav.scanned;
+                            inspect_file(&path, hash, bytes, clamav, stats);
+                            if stats.clamav.errors > errors {
+                                consecutive_clam_errors += 1;
+                                if consecutive_clam_errors >= 3 {
+                                    stats.clamav.available = false;
+                                    let reason = stats.clamav.last_error.take().unwrap_or_default();
+                                    stats.clamav.last_error = Some(format!("ClamAV stopped after three errors. {reason}"));
+                                }
+                            } else if stats.clamav.scanned > scans {
+                                consecutive_clam_errors = 0;
+                            }
                         }
 
                         Ok(HashResult::Oversized) => {

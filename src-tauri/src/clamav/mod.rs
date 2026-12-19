@@ -1,5 +1,6 @@
-mod client;
+pub(crate) mod client;
 mod models;
+pub(crate) mod stream;
 
 use std::path::Path;
 
