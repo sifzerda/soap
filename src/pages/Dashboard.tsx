@@ -5,9 +5,12 @@ import Panel from "../components/ui/Panel";
 import StatCard from "../components/dashboard/StatCard";
 import ScanCard from "../components/dashboard/ScanCard";
 import useAppStore from "../store/useAppStore";
+import useScanStore from "../store/useScanStore";
 
 export default function Dashboard() {
     const selectScan = useAppStore((state) => state.selectScan);
+    const files = useScanStore((state) => state.progress.files);
+    const status = useScanStore((state) => state.status);
 
     return (
         <div className="space-y-7">
@@ -24,12 +27,10 @@ export default function Dashboard() {
                             SYSTEM SECURITY
                         </p>
 
-                        <h2 className="text-2xl font-semibold">
-                            Awaiting first scan
-                        </h2>
+                        <h2 className="text-2xl font-semibold">{status === "scanning" ? "Scan in progress" : "Filesystem scanner ready"}</h2>
 
                         <p className="mt-2 text-sm text-muted">
-                            The scanning engine has not yet been configured.
+                            File enumeration available. Malware detection is under development.
                         </p>
                     </div>
 
@@ -44,10 +45,10 @@ export default function Dashboard() {
             </Panel>
 
             <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-                <StatCard icon={Files} label="Files scanned" value="—" />
+                <StatCard icon={Files} label="Files enumerated" value={status === "idle" ? "—" : files.toLocaleString()} />
                 <StatCard icon={Bug} label="Threats detected" value="—" color="text-red-400" />
                 <StatCard icon={Archive} label="Quarantined" value="—" color="text-amber-400" />
-                <StatCard icon={Clock} label="Last scan" value="Never" color="text-violet-400" />
+                <StatCard icon={Clock} label="Scan status" value={status} color="text-violet-400" />
             </div>
 
             <section>

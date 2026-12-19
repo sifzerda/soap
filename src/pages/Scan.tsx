@@ -1,60 +1,113 @@
 // src/pages/Scan.tsx
 
-import { Zap, HardDrive, FolderSearch, ScanSearch } from "lucide-react";
+import { Zap, HardDrive, FolderSearch, FolderOpen, ScanSearch } from "lucide-react";
+
 import ScanCard from "../components/dashboard/ScanCard";
+import ScanProgress from "../components/scanner/ScanProgress";
 import Panel from "../components/ui/Panel";
+
 import useAppStore from "../store/useAppStore";
+import useScanStore from "../store/useScanStore";
 
 export default function Scan() {
     const selectedScan = useAppStore((state) => state.selectedScan);
     const selectScan = useAppStore((state) => state.selectScan);
 
+    const status = useScanStore((state) => state.status);
+    const customPath = useScanStore((state) => state.customPath);
+    const chooseFolder = useScanStore((state) => state.chooseFolder);
+    const startScan = useScanStore((state) => state.startScan);
+    const error = useScanStore((state) => state.error);
+
     return (
         <div className="space-y-6">
-            <div className="grid grid-cols-3 gap-4">
-                <ScanCard
-                    icon={Zap}
-                    title="Quick Scan"
-                    description="Scan common malware locations."
-                    selected={selectedScan === "quick"}
-                    onClick={() => selectScan("quick")}
-                />
+            {status === "idle" ? (
+                <>
+                    <div className="grid grid-cols-3 gap-4">
+                        <ScanCard
+                            icon={Zap}
+                            title="Quick Scan"
+                            description="Downloads, desktop, temporary files and startup folders."
+                            selected={selectedScan === "quick"}
+                            onClick={() => selectScan("quick")}
+                        />
 
-                <ScanCard
-                    icon={HardDrive}
-                    title="Full Scan"
-                    description="Scan all accessible drives."
-                    selected={selectedScan === "full"}
-                    onClick={() => selectScan("full")}
-                />
+                        <ScanCard
+                            icon={HardDrive}
+                            title="Full Scan"
+                            description="Inspect accessible files on fixed local drives."
+                            selected={selectedScan === "full"}
+                            onClick={() => selectScan("full")}
+                        />
 
-                <ScanCard
-                    icon={FolderSearch}
-                    title="Custom Scan"
-                    description="Select individual files or folders."
-                    selected={selectedScan === "custom"}
-                    onClick={() => selectScan("custom")}
-                />
-            </div>
+                        <ScanCard
+                            icon={FolderSearch}
+                            title="Custom Scan"
+                            description="Choose a specific folder to inspect."
+                            selected={selectedScan === "custom"}
+                            onClick={() => selectScan("custom")}
+                        />
+                    </div>
 
-            <Panel className="flex flex-col items-center justify-center py-14">
-                <ScanSearch size={56} strokeWidth={1.3} className="mb-5 text-accent" />
+                    <Panel>
+                        <div className="flex items-center gap-4">
+                            <ScanSearch size={32} className="text-accent" />
 
-                <h2 className="text-xl font-semibold capitalize">
-                    {selectedScan} Scan
-                </h2>
+                            <div>
+                                <h2 className="text-lg font-semibold capitalize">
+                                    {selectedScan} Scan
+                                </h2>
 
-                <p className="mt-2 text-sm text-muted">
-                    Scanning functionality is under development.
-                </p>
+                                <p className="mt-1 text-sm text-muted">
+                                    Enumerate files and directories.
+                                </p>
+                            </div>
+                        </div>
 
-                <button
-                    disabled
-                    className="mt-6 rounded-lg bg-accent px-8 py-3 text-sm font-semibold text-zinc-950"
-                >
-                    Start Scan
-                </button>
-            </Panel>
+                        {selectedScan === "custom" && (
+                            <div className="mt-6 flex items-center gap-3">
+                                <input
+                                    readOnly
+                                    value={customPath}
+                                    placeholder="Select a folder..."
+                                    className="min-w-0 flex-1 rounded-lg border border-border bg-background px-4 py-3 text-sm outline-none"
+                                />
+
+                                <button
+                                    onClick={chooseFolder}
+                                    className="flex items-center gap-2 rounded-lg bg-hover px-5 py-3 text-sm hover:text-accent"
+                                >
+                                    <FolderOpen size={18} />
+                                    Browse
+                                </button>
+                            </div>
+                        )}
+
+                        <div className="mt-6 flex items-center justify-between border-t border-border pt-6">
+                            <span className="text-xs text-amber-400">
+                                Malware detection is under development.
+                            </span>
+
+                            <button
+                                onClick={() => startScan(selectedScan)}
+                                disabled={selectedScan === "custom" && !customPath}
+                                className="flex items-center gap-2 rounded-lg bg-accent px-6 py-3 text-sm font-semibold text-zinc-950 hover:bg-cyan-300"
+                            >
+                                <ScanSearch size={18} />
+                                Start Scan
+                            </button>
+                        </div>
+                    </Panel>
+                </>
+            ) : (
+                <ScanProgress />
+            )}
+
+            {error && (
+                <div className="selectable rounded-lg border border-red-400/20 bg-red-400/10 p-4 text-sm text-red-400">
+                    {error}
+                </div>
+            )}
         </div>
     );
 }

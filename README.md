@@ -92,3 +92,6 @@ foreach ($folder in $folders) {
 }
 
 ```
+
+- Rust filesystem scanning engine
+- Tauri's IPC channels to deliver progress updates from Rust to React.

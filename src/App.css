@@ -76,3 +76,23 @@ textarea,
 ::-webkit-scrollbar-thumb:hover {
     background: #3c4859;
 }
+
+@keyframes scan-progress {
+    0% {
+        transform: translateX(-100%);
+    }
+
+    100% {
+        transform: translateX(300%);
+    }
+}
+
+.scan-progress {
+    animation: scan-progress 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .scan-progress {
+        animation: none;
+    }
+}
