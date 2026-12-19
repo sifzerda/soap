@@ -80,7 +80,7 @@ export default function ScanProgress() {
             icon: Database,
         },
         {
-            label: "Malware matches",
+            label: "Non-test matches",
             value: progress.detection.malwareCount.toLocaleString(),
             icon: Bug,
         },

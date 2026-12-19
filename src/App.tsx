@@ -9,6 +9,7 @@ import StatusBar from "./components/layout/StatusBar";
 
 import Dashboard from "./pages/Dashboard";
 import Scan from "./pages/Scan";
+import Detections from "./pages/Detections";
 import Quarantine from "./pages/Quarantine";
 import History from "./pages/History";
 import Settings from "./pages/Settings";
@@ -20,6 +21,7 @@ import "./App.css";
 const PAGES: Record<Page, ComponentType> = {
     dashboard: Dashboard,
     scan: Scan,
+    detections: Detections,
     quarantine: Quarantine,
     history: History,
     settings: Settings,

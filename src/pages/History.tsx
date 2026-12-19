@@ -9,7 +9,7 @@ import ScanErrors from "../components/scanner/ScanErrors";
 import { formatTime } from "../utils/formatTime";
 import { formatBytes } from "../utils/formatBytes";
 
-interface Entry {
+export interface Entry {
     id: number;
     kind: string;
     roots: string;
@@ -21,12 +21,12 @@ interface Entry {
     testCount: number;
 }
 
-interface HistoryPage {
+export interface HistoryPage {
     entries: Entry[];
     total: number;
 }
 
-function Report({ entry }: { entry: Entry }) {
+export function Report({ entry }: { entry: Entry }) {
     const [report, setReport] = useState<ScanProgress | null>(null);
     const [error, setError] = useState("");
 
@@ -108,7 +108,7 @@ export default function History() {
                         <span className="text-right text-xs">
                             {entry.cancelled ? "Cancelled" : "Completed"} · {entry.files.toLocaleString()} files
                             <span className={entry.malwareCount ? "block text-red-400" : "block text-muted"}>
-                                {entry.malwareCount} malware matches · {entry.testCount} test files
+                                {entry.malwareCount} non-test matches · {entry.testCount} test files
                             </span>
                         </span>
                         <span className="text-sm text-accent">{expanded === entry.id ? "Close" : "Details"}</span>

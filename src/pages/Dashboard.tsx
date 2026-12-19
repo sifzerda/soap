@@ -28,7 +28,7 @@ export default function Dashboard() {
                             SYSTEM SECURITY
                         </p>
 
-                        <h2 className="text-2xl font-semibold">{status === "scanning" ? "Scan in progress" : status === "paused" ? "Scan paused" : malwareCount > 0 ? "Malware signatures detected" : "Ready to scan"}</h2>
+                        <h2 className="text-2xl font-semibold">{status === "scanning" ? "Scan in progress" : status === "paused" ? "Scan paused" : malwareCount > 0 ? "Findings to review" : "Ready to scan"}</h2>
 
                         <p className="mt-2 text-sm text-muted">
                             SHA-256 matching and optional local ClamAV inspection.
@@ -45,7 +45,7 @@ export default function Dashboard() {
 
             <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
                 <StatCard icon={Files} label="Files hashed" value={status === "idle" ? "—" : hashed.toLocaleString()} />
-                <StatCard icon={Bug} label="Malware matches" value={status === "idle" ? "—" : malwareCount.toLocaleString()} color="text-red-400" />
+                <StatCard icon={Bug} label="Non-test matches" value={status === "idle" ? "—" : malwareCount.toLocaleString()} color="text-red-400" />
                 <StatCard icon={Archive} label="Quarantined" value="—" color="text-amber-400" />
                 <StatCard icon={Clock} label="Scan status" value={status} color="text-violet-400" />
             </div>

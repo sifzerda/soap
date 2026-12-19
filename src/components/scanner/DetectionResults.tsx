@@ -1,138 +1,80 @@
-// src/components/scanner/DetectionResults.tsx
-
-import { Bug, FlaskConical, ShieldAlert, FileSearch } from "lucide-react";
-
+import { useMemo, useState } from "react";
+import { ChevronDown, Search } from "lucide-react";
 import type { DetectionStats } from "../../types/scanner";
+import { classify, engines, evidence } from "../../utils/classify";
 import { formatBytes } from "../../utils/formatBytes";
 
-interface DetectionResultsProps {
-    detection: DetectionStats;
-}
+const field = "rounded-lg border border-border bg-background p-2.5 text-sm";
+const badge = "rounded-md bg-accent/10 px-2 py-1 text-xs text-accent";
 
-export default function DetectionResults({ detection }: DetectionResultsProps) {
-    const { detections, malwareCount, testCount } = detection;
+export default function DetectionResults({ detection }: { detection: DetectionStats }) {
+    const [query, setQuery] = useState("");
+    const [kind, setKind] = useState("");
+    const [engine, setEngine] = useState("");
+    const [limit, setLimit] = useState(25);
+    const records = useMemo(() => detection.detections.map((item, index) => ({
+        item, index, group: classify(item), sources: engines(item.source),
+    })), [detection.detections]);
 
-    const total = malwareCount + testCount;
+    const total = detection.malwareCount + detection.testCount;
+    const groups = [...new Set(records.map((row) => row.group))].sort();
+    const term = query.trim().toLowerCase();
+    const results = records.filter(({ item, group, sources }) =>
+        (!kind || group === kind) && (!engine || sources.includes(engine)) &&
+        (!term || [item.name, item.path, item.hash, group, item.source].some((value) => value.toLowerCase().includes(term)))
+    );
 
     return (
-        <section className="mt-6 border-t border-border pt-6">
-            <div className="mb-5 flex items-center justify-between">
-                <h3 className="font-semibold">
-                    Detection results
-                </h3>
-
-                <span className="text-xs text-muted">
-                    {detection.clamav?.scanned ? "SHA-256 + ClamAV" : "SHA-256"}
-                </span>
+        <section className="mt-5 border-t border-border pt-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <h3 className="font-semibold">Detection results</h3>
+                <span className="text-sm text-muted">{detection.malwareCount} non-test matches · {detection.testCount} test files</span>
             </div>
-
-            <div className="mb-5 grid grid-cols-2 gap-4">
-                <div className="rounded-xl border border-red-400/20 bg-red-400/5 p-5">
-                    <div className="flex items-center justify-between">
-                        <span className="text-sm text-muted">
-                            Malware matches
-                        </span>
-
-                        <Bug size={20} className="text-red-400" />
-                    </div>
-
-                    <p className="mt-3 text-2xl font-semibold text-red-400">
-                        {malwareCount.toLocaleString()}
-                    </p>
-                </div>
-
-                <div className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-5">
-                    <div className="flex items-center justify-between">
-                        <span className="text-sm text-muted">
-                            Test files
-                        </span>
-
-                        <FlaskConical size={20} className="text-amber-400" />
-                    </div>
-
-                    <p className="mt-3 text-2xl font-semibold text-amber-400">
-                        {testCount.toLocaleString()}
-                    </p>
-                </div>
-            </div>
-
-            {total === 0 ? (
-                <div className="flex items-center gap-4 rounded-lg border border-border bg-background p-5">
-                    <FileSearch size={26} className="shrink-0 text-muted" />
-
-                    <div>
-                        <p className="text-sm font-medium">
-                            {detection.hashed ? "No matches in completed checks" : "No files checked"}
-                        </p>
-
-                        <p className="mt-1 text-xs text-muted">
-                            Review coverage, skipped files and errors for this scan.
-                        </p>
-                    </div>
-                </div>
+            {!total ? (
+                <p className="mt-4 rounded-lg bg-background p-4 text-sm text-muted">
+                    {detection.hashed ? "No matches in completed checks. Review coverage and skipped files." : "No files were checked."}
+                </p>
             ) : (
-                <div className="space-y-3">
-                    {detections.map((item, index) => {
-                        const malware = item.category === "malware";
-
-                        return (
-                            <div
-                                key={`${item.path}-${index}`}
-                                className={`rounded-xl border p-5 ${
-                                    malware
-                                        ? "border-red-400/30 bg-red-400/5"
-                                        : "border-amber-400/30 bg-amber-400/5"
-                                }`}
-                            >
-                                <div className="mb-4 flex items-center gap-3">
-                                    {malware ? (
-                                        <ShieldAlert size={22} className="text-red-400" />
-                                    ) : (
-                                        <FlaskConical size={22} className="text-amber-400" />
-                                    )}
-
-                                    <h4 className="font-semibold">
-                                        {item.name}
-                                    </h4>
+                <>
+                    <p className="mt-2 text-xs leading-5 text-muted">Labels are inferred from signature names. Review the original evidence before acting. A saved path may have changed.</p>
+                    {total > records.length && <p className="mt-2 text-sm text-amber-400">Only {records.length} of {total} matches have stored details.</p>}
+                    <div className="mt-4 flex flex-wrap gap-2">
+                        <label className={field + " flex min-w-48 flex-1 items-center gap-2"}>
+                            <Search size={16} className="text-muted" />
+                            <input type="search" aria-label="Search detections" className="min-w-0 flex-1 outline-none" placeholder="Path, signature or SHA-256" value={query}
+                                onChange={(e) => { setQuery(e.target.value); setLimit(25); }} />
+                        </label>
+                        <select aria-label="Classification" className={field} value={kind} onChange={(e) => { setKind(e.target.value); setLimit(25); }}>
+                            <option value="">All classifications</option>
+                            {groups.map((group) => <option key={group}>{group}</option>)}
+                        </select>
+                        <select aria-label="Engine" className={field} value={engine} onChange={(e) => { setEngine(e.target.value); setLimit(25); }}>
+                            <option value="">All engines</option><option>ClamAV</option><option>SHA-256</option>
+                        </select>
+                    </div>
+                    <p className="my-3 text-xs text-muted" aria-live="polite">{results.length} of {records.length} stored findings</p>
+                    {results.slice(0, limit).map(({ item, group, sources, index }) => (
+                        <details key={index} className="group mb-2 overflow-hidden rounded-lg border border-border bg-background">
+                            <summary className="flex cursor-pointer list-none items-center gap-3 p-4 hover:bg-hover">
+                                <div className="min-w-0 flex-1">
+                                    <div className="mb-2 flex flex-wrap items-center gap-2">
+                                        <strong className={item.category === "test" ? "text-sm text-muted" : "text-sm text-amber-400"}>{group}</strong>
+                                        {sources.map((source) => <span key={source} className={badge}>{source}</span>)}
+                                    </div>
+                                    <p className="truncate text-sm">{item.path.split(/[\\/]/).pop()}</p>
+                                    <p className="truncate text-xs text-muted">{item.name}</p>
                                 </div>
-
-                                <div className="space-y-3 text-xs">
-                                    <div>
-                                        <p className="mb-1 text-muted">Location</p>
-
-                                        <p className="selectable break-all font-mono">
-                                            {item.path}
-                                        </p>
-                                    </div>
-
-                                    <div>
-                                        <p className="mb-1 text-muted">SHA-256</p>
-
-                                        <p className="selectable break-all font-mono">
-                                            {item.hash}
-                                        </p>
-                                    </div>
-
-                                    <div className="flex justify-between gap-4">
-                                        <span className="text-muted">
-                                            {item.source}
-                                        </span>
-
-                                        <span>
-                                            {formatBytes(item.size)}
-                                        </span>
-                                    </div>
-                                </div>
+                                <ChevronDown size={17} className="group-open:rotate-180" />
+                            </summary>
+                            <div className="selectable space-y-3 break-all border-t border-border p-4 text-sm">
+                                {evidence(item).map(([source, name]) => <p key={source}><span className="block text-xs text-muted">{source} signature</span>{name}</p>)}
+                                <p><span className="block text-xs text-muted">Recorded path · {formatBytes(item.size)}</span>{item.path}</p>
+                                <p className="font-mono text-xs"><span className="block text-muted">SHA-256</span>{item.hash}</p>
                             </div>
-                        );
-                    })}
-
-                    {total > detections.length && (
-                        <p className="text-xs text-muted">
-                            Showing the first {detections.length} of {total} matches.
-                        </p>
-                    )}
-                </div>
+                        </details>
+                    ))}
+                    {limit < results.length && <button className={field} onClick={() => setLimit(limit + 25)}>Show 25 more</button>}
+                </>
             )}
         </section>
     );

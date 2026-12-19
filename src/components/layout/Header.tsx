@@ -19,7 +19,7 @@ export default function Header() {
 
             <div className="flex items-center gap-2 rounded-full border border-amber-400/20 bg-amber-400/5 px-4 py-2 text-xs text-amber-400">
                 <ShieldAlert size={16} />
-                Limited detection
+                On-demand only
             </div>
         </header>
     );
