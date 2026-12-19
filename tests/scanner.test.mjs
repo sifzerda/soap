@@ -44,3 +44,17 @@ test("elapsed time truncates milliseconds and keeps hours beyond a day", () => {
     assert.equal(formatTime(60000), "00:01:00");
     assert.equal(formatTime(90061000), "25:01:01");
 });
+
+import { reviewDue, reviewInterval } from "../src/utils/retention.ts";
+
+test("retention defaults to indefinite and ignores invalid values", () => {
+    for (const value of [null, "", "-1", "42", "NaN"]) assert.equal(reviewInterval(value), 0);
+    assert.equal(reviewInterval("30"), 30);
+    assert.equal(reviewDue(0, 0, Date.now()), false);
+});
+
+test("review reminder starts at the selected age", () => {
+    const week = 7 * 86_400_000;
+    assert.equal(reviewDue(10, 7, week + 9), false);
+    assert.equal(reviewDue(10, 7, week + 10), true);
+});

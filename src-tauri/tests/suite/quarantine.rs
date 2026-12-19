@@ -74,3 +74,70 @@ fn blocks_links_and_outside_paths() {
     fs::hard_link(&f.1, f.0.home.join("alias")).unwrap();
     assert!(f.save().is_err());
 }
+
+fn isolated() -> (Fixture, Uuid, String) {
+    let f = Fixture::new();
+    f.save().unwrap();
+    let item = f.0.list().unwrap().pop().unwrap();
+    (f, item.id, item.finding.hash)
+}
+
+#[test]
+fn removal_preserves_replacement_and_logs_once() {
+    let (f, id, hash) = isolated();
+    fs::write(&f.1, b"replacement").unwrap();
+    f.0.remove(id, &hash, "DELETE", 2).unwrap();
+    assert_eq!(fs::read(&f.1).unwrap(), b"replacement");
+    assert!(f.0.list().unwrap().is_empty());
+    assert!(f.0.restore(id).is_err());
+    assert!(f.0.remove(id, &hash, "DELETE", 3).is_err());
+    let log = f.0.removals().unwrap();
+    assert_eq!(log.len(), 1);
+    assert_eq!(log[0].item.id, id);
+    assert_eq!(log[0].time, 2);
+    assert_eq!(log[0].status, "Removed");
+}
+
+#[test]
+fn removal_requires_confirmation_and_current_record() {
+    let (f, id, hash) = isolated();
+    assert!(f.0.remove(id, &hash, "delete", 2).is_err());
+    assert!(f.0.remove(Uuid::new_v4(), &hash, "DELETE", 2).is_err());
+    assert!(f.0.remove(id, "stale", "DELETE", 2).is_err());
+    assert!(f.0.removals().unwrap().is_empty());
+    f.0.restore(id).unwrap();
+    assert!(f.0.remove(id, &hash, "DELETE", 3).is_err());
+    assert_eq!(fs::read(&f.1).unwrap(), b"abc");
+}
+
+#[test]
+fn removal_refuses_modified_payload() {
+    let (f, id, hash) = isolated();
+    fs::write(f.0.data(id), b"xyz").unwrap();
+    assert!(f.0.remove(id, &hash, "DELETE", 2).is_err());
+    assert_eq!(fs::read(f.0.data(id)).unwrap(), b"xyz");
+}
+
+#[test]
+fn removal_refuses_hard_links() {
+    let (f, id, hash) = isolated();
+    fs::hard_link(f.0.data(id), &f.1).unwrap();
+    assert!(f.0.remove(id, &hash, "DELETE", 2).is_err());
+    assert!(f.0.data(id).exists());
+}
+
+#[test]
+fn interrupted_removal_is_never_reported_as_completed() {
+    let (f, id, _) = isolated();
+    let row = Removal {
+        item: f.0.read(id).unwrap(),
+        time: 2,
+        status: "Removed".into(),
+    };
+    fs::write(
+        f.0.root.join("example.pending"),
+        serde_json::to_vec(&row).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(f.0.removals().unwrap()[0].status, "Unconfirmed");
+}

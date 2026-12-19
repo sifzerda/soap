@@ -37,6 +37,8 @@ pub fn run() {
             quarantine::quarantine_file,
             quarantine::list_quarantine,
             quarantine::restore_file,
+            quarantine::remove_quarantined,
+            quarantine::removal_history,
             start_scan,
             pause_scan,
             resume_scan,
