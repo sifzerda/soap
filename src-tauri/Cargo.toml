@@ -49,3 +49,5 @@ strip = true
 [target.'cfg(windows)'.dependencies]
 tauri-plugin-single-instance = "2"
 winreg = "0.56"
+tauri = { version = "2", features = ["tray-icon"] }
+auto-launch = "0.6.1"

@@ -96,3 +96,10 @@ foreach ($folder in $folders) {
 - Rust filesystem scanning engine
 - Tauri's IPC channels to deliver progress updates from Rust to React.
 - SHA-256 file hashing and malware detection using Rust
+- Native Rust YARA-X integration
+
+
+
+
+
+I dont want filesystem monitoring of newly created files. I want to give you a zip and you refactor remove unnecessary code or make more efficient , reduce redundant functions or code, etc

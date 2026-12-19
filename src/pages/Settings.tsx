@@ -1,3 +1,4 @@
+import BackgroundSettings from "../components/settings/BackgroundSettings";
 import ExplorerSettings from "../components/settings/ExplorerSettings";
 import ScheduleSettings from "../components/settings/ScheduleSettings";
 import YaraSettings from "../components/settings/YaraSettings";
@@ -17,6 +18,7 @@ export default function Settings() {
 
     return (
         <div className="space-y-6">
+            <BackgroundSettings />
             <ScheduleSettings />
             <ExplorerSettings />
             <DefinitionSettings />

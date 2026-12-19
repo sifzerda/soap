@@ -1,3 +1,4 @@
+mod background;
 mod clamav;
 mod database;
 mod detection;
@@ -48,12 +49,15 @@ pub fn run() {
             }
         }))
     };
+    #[cfg(windows)]
+    let builder = builder.on_window_event(background::window_event);
     builder
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .manage(ScannerState::default())
         .invoke_handler(tauri::generate_handler![
             validate_yara,
+            background::background_settings,
             explorer::explorer_menu,
             explorer::take_explorer_request,
             quarantine::quarantine_file,
@@ -74,7 +78,11 @@ pub fn run() {
             clamav::verify_definitions,
             update_definitions,
         ])
-        .setup(|_| {
+        .setup(|_app| {
+            #[cfg(windows)]
+            if let Err(e) = background::setup(_app.handle()) {
+                eprintln!("Tray setup failed: {e}");
+            }
             clamav::lifecycle::monitor();
             Ok(())
         })

@@ -1,3 +1,4 @@
+import { initialiseBackground } from "./store/background";
 import { initialiseExplorer } from "./store/explorer";
 import { initialiseSchedules } from "./store/useSchedules";
 import { scheduleDefinitions } from "./store/useDefinitions";
@@ -37,6 +38,7 @@ export default function App() {
     useEffect(scheduleDefinitions, []);
     useEffect(initialiseSchedules, []);
     useEffect(initialiseExplorer, []);
+    useEffect(initialiseBackground, []);
     const activePage = useAppStore((state) => state.activePage);
     const ActivePage = PAGES[activePage];
 

@@ -103,11 +103,13 @@ export function initialiseSchedules() {
     };
     const check = () => { void tick().catch(report); };
     sync();
+    window.addEventListener("soap-background-tick", check);
     const initial = window.setTimeout(check, 7000);
     const timer = window.setInterval(check, 15000);
     window.addEventListener("storage", sync);
     window.addEventListener("focus", check);
     return () => {
+        window.removeEventListener("soap-background-tick", check);
         window.clearTimeout(initial);
         window.clearInterval(timer);
         window.removeEventListener("storage", sync);

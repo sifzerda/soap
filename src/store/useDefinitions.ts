@@ -118,7 +118,12 @@ export function scheduleDefinitions() {
         const busy = !!state.phase || state.checking || !!useEngine.getState().action;
         if (canUpdate(useScanStore.getState().status, busy, due, Date.now())) void state.update(true);
     };
+    window.addEventListener("soap-background-tick", tick);
     const initial = window.setTimeout(tick, 5000);
     const timer = window.setInterval(tick, 60000);
-    return () => { window.clearTimeout(initial); window.clearInterval(timer); };
+    return () => {
+        window.removeEventListener("soap-background-tick", tick);
+        window.clearTimeout(initial);
+        window.clearInterval(timer);
+    };
 }
