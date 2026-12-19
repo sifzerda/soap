@@ -99,3 +99,11 @@ pub async fn control_engine(start: bool) -> Result<(), String> {
     .await
     .map_err(|e| e.to_string())?
 }
+
+#[tauri::command]
+pub async fn verify_definitions() -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let _lock = crate::MAINTENANCE.try_lock().map_err(|_| "Wait for the current scan or update to finish.".to_string())?;
+        updates::fingerprint(&updates::root()?)
+    }).await.map_err(|e| e.to_string())?
+}

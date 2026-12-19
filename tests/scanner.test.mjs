@@ -58,3 +58,28 @@ test("review reminder starts at the selected age", () => {
     assert.equal(reviewDue(10, 7, week + 9), false);
     assert.equal(reviewDue(10, 7, week + 10), true);
 });
+
+import { canUpdate, nextCheck, retryTime } from "../src/utils/definitionSchedule.ts";
+
+test("automatic definition checks require an enabled schedule", () => {
+    assert.equal(nextCheck(0, null, 100), null);
+    assert.equal(nextCheck(-1, null, null), null);
+    assert.equal(nextCheck(6, null, null), 0);
+    assert.equal(nextCheck(12, 100, null), 43200100);
+});
+
+test("due checks defer during a scan, pause or maintenance", () => {
+    for (const status of ["scanning", "paused"]) assert.equal(canUpdate(status, false, 0, 1), false);
+    assert.equal(canUpdate("idle", true, 0, 1), false);
+    assert.equal(canUpdate("idle", false, null, 1), false);
+    assert.equal(canUpdate("idle", false, 2, 1), false);
+    assert.equal(canUpdate("completed", false, 2, 2), true);
+});
+
+test("failure retries back off and never exceed 24 hours", () => {
+    const hour = 3600000;
+    assert.equal(retryTime(0, 1), 2 * hour);
+    assert.equal(retryTime(0, 2), 4 * hour);
+    assert.equal(retryTime(0, 50), 24 * hour);
+    assert.equal(nextCheck(6, 10, 24 * hour), 24 * hour);
+});

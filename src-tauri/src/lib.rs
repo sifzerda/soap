@@ -49,6 +49,7 @@ pub fn run() {
             control_engine,
             set_engine_idle,
             definition_status,
+            clamav::verify_definitions,
             update_definitions,
         ])
         .setup(|_| {
