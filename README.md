@@ -101,7 +101,7 @@ foreach ($folder in $folders) {
 - SQLite
 
 
-npm run verify will:
+npm run verify will run:
 1. Frontend unit tests.
 2. Rust unit and integration tests.
 3. TypeScript type checking.
