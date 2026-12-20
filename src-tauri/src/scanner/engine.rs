@@ -350,7 +350,7 @@ pub fn scan(
     progress.detection.clamav.enabled = enable_clamav;
 
     if enable_clamav {
-        match client::ping().and_then(|_| client::version()) {
+        match client::version() {
             Ok(_) => {
                 progress.detection.clamav.available = true;
             }
@@ -369,7 +369,7 @@ pub fn scan(
     } else {
         None
     };
-    let rules = rules.as_ref();
+    let rules = rules.as_deref();
     send_progress(&progress, &channel)?;
     let enabled = AtomicBool::new(progress.detection.clamav.available);
     let abort = AtomicBool::new(false);

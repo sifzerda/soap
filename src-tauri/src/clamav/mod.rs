@@ -28,12 +28,6 @@ pub async fn get_clamav_status() -> AppResult<ClamAVStatus> {
             error: None,
         };
 
-        if let Err(error) = client::ping() {
-            status.error = Some(error.to_string());
-
-            return Ok(status);
-        }
-
         match client::version() {
             Ok(response) => {
                 status.running = true;

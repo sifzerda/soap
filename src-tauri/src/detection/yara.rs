@@ -1,6 +1,9 @@
 use serde::Serialize;
 use sha2::{Digest, Sha256};
-use std::time::Duration;
+use std::{
+    sync::{Arc, Mutex},
+    time::Duration,
+};
 use yara_x::{Compiler, Rules, Scanner};
 
 pub const LIMIT: usize = 8 * 1024 * 1024;
@@ -25,11 +28,37 @@ pub struct Stats {
     pub last_error: Option<String>,
 }
 
-pub fn compile(source: &str) -> Result<(Rules, Stats), String> {
+struct Compiled {
+    text: Box<str>,
+    rules: Arc<Rules>,
+    stats: Stats,
+}
+
+// Validation and scans share only immutable rules. Each worker owns its scanner.
+static CACHE: Mutex<Option<Compiled>> = Mutex::new(None);
+
+pub fn compile(source: &str) -> Result<(Arc<Rules>, Stats), String> {
+    let mut cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
+    compile_cached(source, &mut cache)
+}
+
+fn compile_cached(
+    source: &str,
+    cache: &mut Option<Compiled>,
+) -> Result<(Arc<Rules>, Stats), String> {
+    if source.len() > 65536 {
+        return Err("Use at most 64 KiB of local rules.".into());
+    }
     let demo = source.trim().is_empty();
     let text = if demo { DEMO } else { source };
-    if text.len() > 65536 {
-        return Err("Use at most 64 KiB of local rules.".into());
+    if let Some(hit) = cache.as_ref().filter(|item| item.text.as_ref() == text) {
+        return Ok((
+            Arc::clone(&hit.rules),
+            Stats {
+                demo,
+                ..hit.stats.clone()
+            },
+        ));
     }
     let mut compiler = Compiler::new();
     compiler.enable_includes(false);
@@ -46,6 +75,12 @@ pub fn compile(source: &str) -> Result<(Rules, Stats), String> {
         fingerprint: hex::encode(Sha256::digest(text.as_bytes())),
         ..Default::default()
     };
+    let rules = Arc::new(rules);
+    *cache = Some(Compiled {
+        text: text.into(),
+        rules: Arc::clone(&rules),
+        stats: info.clone(),
+    });
     Ok((rules, info))
 }
 
@@ -78,8 +113,10 @@ impl<'a> Worker<'a> {
     pub fn begin(&mut self, size: u64) {
         self.data.clear();
         self.eligible = self.scanner.is_some() && size <= LIMIT as u64;
-        if self.eligible {
-            self.data.reserve_exact(size as usize);
+        if self.eligible && size as usize > self.data.capacity() {
+            // Amortise growth for folders containing progressively larger files.
+            self.data
+                .reserve_exact((size as usize).next_power_of_two().min(LIMIT));
         }
     }
     pub fn push(&mut self, chunk: &[u8]) {
@@ -157,3 +194,7 @@ mod tests {
         assert!(compile(&"a".repeat(65537)).is_err());
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/suite/yara_cache.rs"]
+mod cache_tests;

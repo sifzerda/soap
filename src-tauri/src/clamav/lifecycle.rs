@@ -169,7 +169,7 @@ fn spawn() -> Result<Child, String> {
 }
 
 fn ready() -> bool {
-    client::ping().and_then(|_| client::version()).is_ok()
+    client::version().is_ok()
 }
 
 // Caller holds MAINTENANCE, so another start, stop, update or idle timeout cannot interfere.
