@@ -147,3 +147,6 @@ Incremental scanning;:	Skip previously scanned, unchanged files while invalidati
 24	Scheduled scans:	Daily, weekly and monthly schedules, missed scans and Windows Task Scheduler integration.
 
 25	Application updater:	Signed updates, GitHub Releases integration, update preferences and release notes.
+## Stage 14 defensive configuration review
+
+See [the review and Windows checklist](SECURITY-REVIEW.md). Run `npm run verify` and exercise the installed app before release.

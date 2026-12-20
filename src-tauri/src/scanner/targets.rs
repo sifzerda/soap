@@ -14,10 +14,17 @@ pub fn get_targets(scan_type: ScanType, custom_path: Option<String>) -> Result<V
 
             let path = PathBuf::from(path);
 
-            if !path.is_absolute() || !path.is_dir() {
+            if !path.is_absolute() || path.components().any(|part| part == std::path::Component::ParentDir) {
                 return Err("The selected folder is unavailable.".into());
             }
 
+            for part in path.ancestors() {
+                let metadata = std::fs::symlink_metadata(part)
+                    .map_err(|_| "The selected folder is unavailable.")?;
+                if !metadata.is_dir() || super::engine::is_reparse_point(&metadata) {
+                    return Err("Choose a regular folder without links or junctions.".into());
+                }
+            }
             vec![path]
         }
     };
@@ -87,3 +94,6 @@ fn full_targets() -> Vec<PathBuf> {
 fn full_targets() -> Vec<PathBuf> {
     Vec::new()
 }
+#[cfg(test)]
+#[path = "../../tests/suite/custom_targets.rs"]
+mod tests;

@@ -26,7 +26,7 @@ pub enum ScanOrigin {
 }
 
 #[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ScanOptions {
     pub scan_type: ScanType,
     pub origin: ScanOrigin,

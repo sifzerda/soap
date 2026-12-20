@@ -165,3 +165,12 @@ fn failed_query_releases_transaction_for_next_request() {
     insert(&mut db, "valid", 1, 2, "root", REPORT).unwrap();
     assert_eq!(page(&mut db, "valid", 0).unwrap().total, 1);
 }
+
+#[test]
+fn connection_policy_is_applied_on_open() {
+    let db = open(":memory:".into()).unwrap();
+    for (name, expected) in [("foreign_keys", 1), ("trusted_schema", 0)] {
+        let actual: i64 = db.pragma_query_value(None, name, |row| row.get(0)).unwrap();
+        assert_eq!(actual, expected, "{name}");
+    }
+}

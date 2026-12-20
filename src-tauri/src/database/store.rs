@@ -29,6 +29,7 @@ fn open(path: PathBuf) -> AppResult<Connection> {
     connection.execute_batch(
         "
         PRAGMA foreign_keys = ON;
+        PRAGMA trusted_schema = OFF;
 
         CREATE TABLE IF NOT EXISTS scans (
             id INTEGER PRIMARY KEY AUTOINCREMENT,

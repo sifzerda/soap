@@ -25,3 +25,14 @@ fn scan_request_decodes_frontend_fields() {
 fn unknown_scan_origin_is_rejected() {
     assert!(serde_json::from_str::<ScanOrigin>(r#""unknown""#).is_err());
 }
+
+#[test]
+fn unknown_scan_fields_are_rejected() {
+    let mut request = serde_json::json!({
+        "scanType": "quick", "origin": "manual", "performance": "balanced",
+        "maxFileSizeMb": 100, "enableClamav": false, "autoStart": false
+    });
+    assert!(serde_json::from_value::<ScanOptions>(request.clone()).is_ok());
+    request["extraField"] = serde_json::json!(true);
+    assert!(serde_json::from_value::<ScanOptions>(request).is_err());
+}
