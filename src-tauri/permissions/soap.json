@@ -26,7 +26,8 @@
           "take_explorer_request",
           "update_definitions",
           "validate_yara",
-          "verify_definitions"
+          "verify_definitions",
+          "verify_quarantined"
         ]
       }
     }

@@ -1,3 +1,4 @@
+import useExclusions from "../store/useExclusions";
 // src/pages/Scan.tsx
 
 import useEngine from "../store/useEngine";
@@ -13,6 +14,7 @@ import useAppStore from "../store/useAppStore";
 import useScanStore from "../store/useScanStore";
 
 export default function Scan() {
+    const ruleCount = useExclusions(state => state.rules.length);
     const selectedScan = useAppStore((state) => state.selectedScan);
     const selectScan = useAppStore((state) => state.selectScan);
 
@@ -69,6 +71,7 @@ export default function Scan() {
                             </div>
                         </div>
 
+                        {ruleCount > 0 && <p className="text-sm text-amber-400">Active exclusions · {ruleCount} · Manage in Settings</p>}
                         {selectedScan === "custom" && (
                             <div className="mt-6 flex items-center gap-3">
                                 <input

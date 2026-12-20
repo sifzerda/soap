@@ -31,6 +31,16 @@ pub async fn list_quarantine(app: AppHandle) -> AppResult<Vec<Item>> {
     run(app, |v| v.list()).await
 }
 #[tauri::command]
+pub async fn verify_quarantined(
+    app: AppHandle,
+    id: uuid::Uuid,
+    hash: String,
+    original: std::path::PathBuf,
+) -> AppResult<Option<String>> {
+    run(app, move |v| v.verify(id, &hash, &original)).await
+}
+
+#[tauri::command]
 pub async fn restore_file(app: AppHandle, id: uuid::Uuid) -> AppResult<()> {
     run(app, move |v| v.restore(id)).await
 }

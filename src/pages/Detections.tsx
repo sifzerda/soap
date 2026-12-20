@@ -29,7 +29,7 @@ function CurrentScan() {
     return (
         <div className="px-5 pb-5">
             {status === "cancelled" && <p className="pt-4 text-amber-400">Cancelled scan · partial results</p>}
-            <p className="pt-4 text-sm text-muted">{summary.detection.hashed} hashed · {summary.skipped} skipped · {summary.detection.oversized} oversized · {summary.errors} errors</p>
+            <p className="pt-4 text-sm text-muted">{summary.detection.hashed} hashed · {summary.skipped} skipped · {summary.excludedFiles ?? 0} files and {summary.excludedFolders ?? 0} folders excluded · {summary.detection.oversized} oversized · {summary.errors} errors</p>
             <EngineStatistics detection={summary.detection} />
             <DetectionResults detection={summary.detection} />
         </div>

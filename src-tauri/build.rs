@@ -22,6 +22,7 @@ fn main() {
         "update_definitions",
         "validate_yara",
         "verify_definitions",
+        "verify_quarantined",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(manifest))
         .expect("Could not build Soap permissions");

@@ -33,6 +33,8 @@ export interface ScanProgress {
     files: number;
     directories: number;
     skipped: number;
+    excludedFiles?: number;
+    excludedFolders?: number;
     errors: number;
     totalBytes: number;
     filesPerSecond: number;
@@ -47,6 +49,8 @@ export const INITIAL_PROGRESS: ScanProgress = {
     files: 0,
     directories: 0,
     skipped: 0,
+    excludedFiles: 0,
+    excludedFolders: 0,
     errors: 0,
     totalBytes: 0,
     filesPerSecond: 0,

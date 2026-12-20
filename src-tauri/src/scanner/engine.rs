@@ -114,6 +114,8 @@ fn send_progress(progress: &ScanProgress, channel: &Channel<ScanProgress>) -> Re
         files: progress.files,
         directories: progress.directories,
         skipped: progress.skipped,
+        excluded_files: progress.excluded_files,
+        excluded_folders: progress.excluded_folders,
         errors: progress.errors,
         total_bytes: progress.total_bytes,
         files_per_second: progress.files_per_second,
@@ -258,6 +260,7 @@ impl Coordinator<'_> {
     fn traverse(
         &mut self,
         mut pending: Vec<PathBuf>,
+        exclusions: &super::exclusions::Exclusions,
         mode: &PerformanceMode,
     ) -> Result<(), String> {
         let mut processed = 0;
@@ -276,6 +279,14 @@ impl Coordinator<'_> {
             };
             if is_reparse_point(&meta) {
                 self.progress.skipped += 1;
+                continue;
+            }
+            if exclusions.under_folder(&path) || (meta.is_file() && exclusions.file(&path)) {
+                if meta.is_file() {
+                    self.progress.excluded_files += 1;
+                } else {
+                    self.progress.excluded_folders += 1;
+                }
                 continue;
             }
             if meta.is_file() {
@@ -313,8 +324,13 @@ impl Coordinator<'_> {
                 if is_reparse_point(&meta) {
                     self.progress.skipped += 1;
                 } else if meta.is_file() {
-                    self.submit(entry.path(), meta.len())?;
-                    continue;
+                    let child = entry.path();
+                    if exclusions.file(&child) {
+                        self.progress.excluded_files += 1;
+                    } else {
+                        self.submit(child, meta.len())?;
+                        continue;
+                    }
                 } else if meta.is_dir() {
                     pending.push(entry.path());
                 }
@@ -329,7 +345,8 @@ impl Coordinator<'_> {
 }
 /* -------------------- FILESYSTEM SCANNER -------------------- */
 
-pub fn scan(
+#[allow(clippy::too_many_arguments)]
+pub(super) fn scan(
     targets: Vec<PathBuf>,
     state: &AtomicU8,
     channel: Channel<ScanProgress>,
@@ -337,6 +354,7 @@ pub fn scan(
     max_file_size_mb: u64,
     enable_clamav: bool,
     yara_source: Option<String>,
+    exclusions: &super::exclusions::Exclusions,
 ) -> Result<ScanProgress, String> {
     let start = Instant::now();
     let mut progress = ScanProgress::default();
@@ -445,7 +463,7 @@ pub fn scan(
             streak: 0,
         };
         let work: Result<(), String> = (|| {
-            run.traverse(targets, &performance)?;
+            run.traverse(targets, exclusions, &performance)?;
             while run.inflight > 0 {
                 run.collect_one()?;
             }

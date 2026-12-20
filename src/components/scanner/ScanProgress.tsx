@@ -147,11 +147,16 @@ const ScanDetails = memo(function ScanDetails({ running, failed }: { running: bo
 
     return (
         <>
+            {!running && !failed && progress.files === 0 && ((progress.excludedFiles ?? 0) + (progress.excludedFolders ?? 0) > 0) && (
+                <p className="mt-4 text-sm text-amber-400" role="status">
+                    No files were scanned. Review exclusions in Settings before scanning again.
+                </p>
+            )}
             <div className="mt-7 grid grid-cols-3 gap-4">
-                <Statistic icon={Files} label="Files enumerated" value={progress.files} />
+                <Statistic icon={Files} label="Files included" value={progress.files} />
                 <Statistic icon={Folder} label="Directories" value={progress.directories} />
                 <Statistic icon={HardDrive} label="Total size" value={progress.totalBytes} format={formatBytes} />
-                <Statistic icon={Gauge} label="Enumerated/sec" value={progress.filesPerSecond} />
+                <Statistic icon={Gauge} label="Included/sec" value={progress.filesPerSecond} />
                 <Statistic icon={Clock} label="Active duration" value={progress.elapsedMs} format={formatTime} />
                 <Statistic icon={SkipForward} label="Skipped entries" value={progress.skipped} />
                 <Statistic icon={Fingerprint} label="Files hashed" value={progress.detection.hashed} />
@@ -160,6 +165,7 @@ const ScanDetails = memo(function ScanDetails({ running, failed }: { running: bo
             </div>
 
             <p className="mt-3 text-right text-xs tabular-nums text-muted">
+                Excluded by rule · {progress.excludedFiles ?? 0} files · {progress.excludedFolders ?? 0} folders<br />
                 Average hashing throughput · {throughput}
             </p>
 

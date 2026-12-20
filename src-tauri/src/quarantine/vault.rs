@@ -117,6 +117,21 @@ impl Vault {
         }
         result
     }
+    pub fn verify(&self, id: Uuid, hash: &str, original: &Path) -> io::Result<Option<String>> {
+        safe_dir(&self.root)?;
+        let item = self.read(id)?;
+        if item.finding.hash != hash || item.finding.path != original {
+            return Err(reject("Record changed. Refresh Quarantine."));
+        }
+        drop(verified(&self.data(id), &item.finding)?);
+        let destination = self.check(original).and_then(|_| match fs::symlink_metadata(original) {
+            Ok(_) => Err(reject("The original location is occupied.")),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
+            Err(e) => Err(e),
+        });
+        Ok(destination.err().map(|e| e.to_string()))
+    }
+
     pub fn restore(&self, id: Uuid) -> io::Result<()> {
         safe_dir(&self.root)?;
         let item = self.read(id)?;

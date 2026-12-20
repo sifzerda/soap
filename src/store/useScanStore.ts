@@ -8,6 +8,7 @@ import { create } from "zustand";
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 
+import useExclusions from "./useExclusions";
 import useSettingsStore from "./useSettingsStore";
 
 import type { ScanStatus, ScanType } from "../types/app";
@@ -134,6 +135,7 @@ const useScanStore = create<ScanState>((set, get) => {
             try {
                 const result = await invoke<ScanResult>("start_scan", {
                     options: {
+                        exclusions: useExclusions.getState().rules,
                         scanType: type,
                         origin: scanOrigin(schedule),
                         customPath: type === "custom" ? customPath : null,

@@ -1,5 +1,6 @@
 // src/pages/Settings.tsx
 
+import ExclusionSettings from "../components/settings/ExclusionSettings";
 import BackgroundSettings from "../components/settings/BackgroundSettings";
 import ExplorerSettings from "../components/settings/ExplorerSettings";
 import ScheduleSettings from "../components/settings/ScheduleSettings";
@@ -20,6 +21,7 @@ export default function Settings() {
         <div className="space-y-6">
             <BackgroundSettings />
             <ScheduleSettings />
+            <ExclusionSettings />
             <ExplorerSettings />
             <DefinitionSettings />
             <ClamAVSettings />

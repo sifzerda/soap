@@ -36,6 +36,7 @@ fn run(
         1,
         false,
         rules,
+        &Default::default(),
     )
     .unwrap()
 }
@@ -116,4 +117,49 @@ fn cancellation_before_enumeration_does_not_start_hashing() {
     );
     assert!(report.cancelled);
     assert_eq!(report.detection.hashed, 0);
+}
+
+#[test]
+fn exclusions_prune_subtrees_before_hashing_and_cover_direct_targets() {
+    use crate::scanner::exclusions::{Exclusions, Rule};
+    let root = Folder::new();
+    let excluded = root.0.join("cache");
+    let sibling = root.0.join("cache-extra");
+    fs::create_dir(&excluded).unwrap();
+    fs::create_dir(&sibling).unwrap();
+    let direct = excluded.join("test.txt");
+    let exact = root.0.join("specific.txt");
+    for file in [&direct, &exact, &sibling.join("specific.txt"), &root.0.join("mixed.LOG")] {
+        fs::write(file, b"abc").unwrap();
+    }
+    let exclusions = Exclusions::compile(vec![
+        Rule::Folder(excluded.to_str().unwrap().into()),
+        Rule::File(exact.to_str().unwrap().into()),
+        Rule::Extension(".log".into()),
+    ]).unwrap();
+    let check = |path| scan(
+        vec![path], &AtomicU8::new(1), Channel::new(|_| Ok(())),
+        PerformanceMode::Balanced, 1, false, None, &exclusions,
+    ).unwrap();
+    let result = check(root.0.clone());
+    assert_eq!((result.files, result.detection.hashed, result.total_bytes), (1, 1, 3));
+    assert_eq!((result.excluded_files, result.excluded_folders, result.skipped), (2, 1, 0));
+    let json = serde_json::to_value(result).unwrap();
+    assert_eq!(json["excludedFolders"], 1);
+    assert_eq!(json["excludedFiles"], 2);
+    for file in [direct, exact] {
+        let result = check(file);
+        assert_eq!((result.files, result.excluded_files, result.detection.hashed), (0, 1, 0));
+    }
+    assert_eq!(check(excluded).excluded_folders, 1);
+}
+
+#[test]
+fn invalid_rules_are_rejected() {
+    use crate::scanner::exclusions::{Exclusions, Rule};
+    for value in ["", "*", ".tar.gz", "*.zip", ".", "a/b"] {
+        assert!(Exclusions::compile(vec![Rule::Extension(value.into())]).is_err());
+    }
+    assert!(Exclusions::compile(vec![Rule::Folder("..".into())]).is_err());
+    assert!(Exclusions::compile((0..257).map(|n| Rule::Extension(n.to_string())).collect()).is_err());
 }

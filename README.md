@@ -150,3 +150,25 @@ Incremental scanning;:	Skip previously scanned, unchanged files while invalidati
 ## Stage 14 defensive configuration review
 
 See [the review and Windows checklist](SECURITY-REVIEW.md). Run `npm run verify` and exercise the installed app before release.
+
+## Stage 15 scan exclusions
+
+Under Settings → Scan exclusions, pick an exact file, a folder and its descendants, or enter one final extension such as .log. Click the X to remove a rule. The maximum is 256 rules. Entries persist in the local webview profile, including the selected paths. They are not encrypted. Development and installed profiles may differ.
+
+Rules apply from the next scan, including scheduled and Explorer scans. Excluded content receives no hashing, ClamAV or YARA checks. Limit exclusions to items you trust. Paths use case-insensitive text matching, so names differing only by case are treated as identical. Alternate aliases such as mapped drives can require separate rules. Drive roots, share roots and wildcard patterns are unsupported.
+
+An excluded directory counts once. Soap does not enumerate its contents. Files counted as excluded are individually encountered files, including a direct file target inside an excluded folder. Other skipped entries are reported separately. Older history is retained without inventing exclusion counts.
+
+### Windows smoke test
+
+Create a disposable folder with keep.txt, one.log, single.txt and a nested folder containing inside.txt. Exclude single.txt, the nested folder and .log. Scan the disposable folder. Expect one included file, two excluded files and one excluded folder. Check the saved history and restart Soap to verify persistence. Remove all three rules and repeat. All four files should now be included. Repeat with a scheduled custom scan if enabled. Use only harmless test data.
+
+## Stage 16 quarantine review
+
+Select one or more records in Quarantine. Verify selected checks the stored size and SHA-256 against the local record and checks whether the original path is available. A matching hash does not establish that a file is safe or that the record itself is authentic. Checks are point-in-time. Existing single-file controls remain available when the selection is empty.
+
+Select due uses the locally saved reminder period. The default is no reminder. Available periods are 7, 14, 30, 60, 90, 180 and 365 days. There is no automatic deletion.
+
+Review the listed paths before confirming RESTORE followed by the selection count, or DELETE followed by the selection count. Selected files are handled sequentially. Each restore uses a preflight and the existing verified transfer. Deletion uses the existing audited removal command for each file. Stopping or leaving the page prevents later operations from starting. It cannot undo completed operations or cancel a native operation in progress. Results are shown per item until dismissed or refreshed. A failed or interrupted action should be checked against the refreshed inventory and removal history.
+
+For Windows acceptance testing, use only disposable benign fixtures. Check Verify selected, create a harmless file at one original path, then verify again. Check the occupied path is reported and the replacement is preserved. Confirm a selection cannot be removed using the wrong count. Run the Rust test suite before using real records.

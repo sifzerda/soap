@@ -65,6 +65,7 @@ pub fn run() {
             explorer::reveal_finding,
             quarantine::quarantine_file,
             quarantine::list_quarantine,
+            quarantine::verify_quarantined,
             quarantine::restore_file,
             quarantine::remove_quarantined,
             quarantine::removal_history,

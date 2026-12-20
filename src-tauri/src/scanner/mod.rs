@@ -1,5 +1,6 @@
 use crate::error::{AppError, AppResult, blocking, maintenance};
 mod engine;
+mod exclusions;
 pub mod models;
 mod targets;
 
@@ -56,7 +57,8 @@ pub async fn start_scan(
         let _activity = crate::clamav::lifecycle::Activity;
         let started = timestamp();
 
-        let ScanOptions { scan_type, origin, custom_path, performance, max_file_size_mb, enable_clamav, auto_start, yara_source } = options;
+        let ScanOptions { scan_type, origin, custom_path, performance, max_file_size_mb, enable_clamav, auto_start, yara_source, exclusions } = options;
+        let exclusions = exclusions::Exclusions::compile(exclusions).map_err(AppError::Invalid)?;
         let kind = match &scan_type {
             ScanType::Quick => "quick",
             ScanType::Full => "full",
@@ -91,6 +93,7 @@ pub async fn start_scan(
             max_file_size_mb,
             enable_clamav,
             yara_source,
+            &exclusions,
         )
         .map_err(AppError::Scanner)?;
 

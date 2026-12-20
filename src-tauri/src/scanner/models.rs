@@ -28,6 +28,8 @@ pub enum ScanOrigin {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ScanOptions {
+    #[serde(default)]
+    pub exclusions: Vec<super::exclusions::Rule>,
     pub scan_type: ScanType,
     pub origin: ScanOrigin,
     pub custom_path: Option<String>,
@@ -51,6 +53,8 @@ pub struct ScanProgress {
     pub files: u64,
     pub directories: u64,
     pub skipped: u64,
+    pub excluded_files: u64,
+    pub excluded_folders: u64,
     pub errors: u64,
     pub total_bytes: u64,
     pub files_per_second: f64,

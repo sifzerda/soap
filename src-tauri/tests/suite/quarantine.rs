@@ -141,3 +141,21 @@ fn interrupted_removal_is_never_reported_as_completed() {
     .unwrap();
     assert_eq!(f.0.removals().unwrap()[0].status, "Unconfirmed");
 }
+
+#[test]
+fn verification_checks_contents_and_restore_destination_without_moving_data() {
+    let f = Fixture::new();
+    f.save().unwrap();
+    let item = f.0.list().unwrap().pop().unwrap();
+    let hash = &item.finding.hash;
+    assert!(f.0.verify(item.id, hash, &f.1).unwrap().is_none());
+    assert!(!f.1.exists());
+    assert!(f.0.verify(item.id, "stale", &f.1).is_err());
+    assert!(f.0.verify(item.id, hash, &f.1.with_extension("other")).is_err());
+    fs::write(&f.1, b"keep").unwrap();
+    assert!(f.0.verify(item.id, hash, &f.1).unwrap().is_some());
+    assert_eq!(fs::read(&f.1).unwrap(), b"keep");
+    fs::write(f.0.data(item.id), b"xyz").unwrap();
+    assert!(f.0.verify(item.id, hash, &f.1).is_err());
+    assert!(f.0.data(item.id).exists());
+}
