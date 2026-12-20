@@ -1,6 +1,6 @@
 // src/components/layout/Sidebar.tsx
 
-import { Bubbles, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { NAVIGATION } from "../../constants/navigation";
 import useAppStore from "../../store/useAppStore";
 
@@ -13,7 +13,7 @@ export default function Sidebar() {
     return (
         <aside className={`flex shrink-0 flex-col border-r border-border bg-sidebar transition-[width] duration-200 ${collapsed ? "w-20" : "w-56"}`}>
             <div className="flex h-20 items-center gap-3 px-6">
-                <Bubbles size={30} className="shrink-0 text-accent" />
+                <img src="/soap-dispenser.png" alt="" width={30} height={30} className="shrink-0 object-contain" draggable={false} />
 
                 {!collapsed && (
                     <span className="text-2xl font-semibold tracking-tight">

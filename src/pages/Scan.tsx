@@ -1,7 +1,7 @@
-import useEngine from "../store/useEngine";
-import useDefinitions from "../store/useDefinitions";
 // src/pages/Scan.tsx
 
+import useEngine from "../store/useEngine";
+import useDefinitions from "../store/useDefinitions";
 import { Zap, HardDrive, FolderSearch, FolderOpen, ScanSearch } from "lucide-react";
 
 import ScanCard from "../components/dashboard/ScanCard";

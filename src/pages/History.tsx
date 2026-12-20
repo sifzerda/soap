@@ -1,3 +1,5 @@
+// src/pages/History.tsx
+
 import { useEffect, useState } from "react";
 import { RefreshCw, Search } from "lucide-react";
 import Report from "../components/history/Report";

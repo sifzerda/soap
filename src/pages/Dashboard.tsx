@@ -1,6 +1,6 @@
-import { isScanActive } from "../utils/scanState";
 // src/pages/Dashboard.tsx
 
+import { isScanActive } from "../utils/scanState";
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Shield, Zap, HardDrive, FolderSearch, Files, Bug, Archive, Clock } from "lucide-react";

@@ -1,3 +1,5 @@
+// src/pages/Detection.tsx
+
 import { isScanActive } from "../utils/scanState";
 import { useState } from "react";
 import useScanStore from "../store/useScanStore";

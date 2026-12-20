@@ -1,11 +1,11 @@
+// src/pages/Settings.tsx
+
 import BackgroundSettings from "../components/settings/BackgroundSettings";
 import ExplorerSettings from "../components/settings/ExplorerSettings";
 import ScheduleSettings from "../components/settings/ScheduleSettings";
 import YaraSettings from "../components/settings/YaraSettings";
 import DefinitionSettings from "../components/settings/DefinitionSettings";
-// src/pages/Settings.tsx
-
-import { Bubbles, PanelLeft } from "lucide-react";
+import { PanelLeft } from "lucide-react";
 import Panel from "../components/ui/Panel";
 import PerformanceSelector from "../components/scanner/PerformanceSelector";
 import useAppStore from "../store/useAppStore";
@@ -61,7 +61,7 @@ export default function Settings() {
 
             <Panel>
                 <div className="flex items-center gap-4">
-                    <Bubbles size={36} className="text-accent" />
+                    <img src="/soap-dispenser.png" alt="" width={36} height={36} className="shrink-0 object-contain" draggable={false} />
 
                     <div>
                         <h2 className="text-lg font-semibold">Soap</h2>
