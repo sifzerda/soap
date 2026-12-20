@@ -109,3 +109,41 @@ npm run verify will run:
 5. Rust Clippy analysis.
 
 
+
+
+
+Further Developments:
+
+Archive scanning:	Inspect ZIP, RAR and 7z archives with extraction safety limits.
+Detection improvements:	Improve YARA rules, detection classifications and false-positive handling.
+Quarantine improvements:	Add integrity verification, bulk actions, recovery checks and retention settings.
+Scan exclusions:	Exclude specific files, folders and extensions from scans.
+Adaptive resource management:	Automatically adjust scanner concurrency according to available system resources.
+Interactive scan reports:	Charts, detection breakdowns, searchable results and PDF/JSON/CSV exports.
+Notifications:	Native Windows notifications for scan completion, detections and definition updates.
+Scheduled scans:	Daily, weekly and monthly automatic scans.
+Application updater:	Signed application updates through GitHub Releases.
+ClamAV distribution:	Simplify engine installation, setup and definition maintenance.
+Security audit:	Review Tauri permissions, filesystem operations, quarantine handling and dependencies.
+Incremental scanning;:	Skip previously scanned, unchanged files while invalidating cached results when definitions change.
+
+
+
+
+
+14	Security audit:	Tauri permissions, IPC validation, filesystem safety, dependency review and database security.
+15	Scan exclusions:	Individual files, directories, extensions, persistent settings and exclusion management.
+16	Quarantine improvements:	Integrity verification, bulk restore/delete, recovery validation and configurable retention.
+
+17	Detection improvements:	Improved YARA rules, confidence levels, detection classifications and false-positive management.
+18	Archive scanning:	ZIP, RAR and 7z inspection, nested archive limits, decompression limits and encrypted archive reporting.
+19	ClamAV distribution:	Simplified installation, engine health checks, definition management and recovery.
+
+20	Incremental scanning:	SQLite scan cache, file identity validation, definition-based invalidation and forced rescanning.
+21	Adaptive resource management:	Dynamic concurrency, CPU and memory awareness, workload throttling and manual overrides.
+
+22	Interactive scan reports:	Charts, detection breakdowns, filtering, searching and PDF, JSON and CSV exports.
+23	Native notifications:	Windows notifications for completed scans, detections, failures and definition updates.
+24	Scheduled scans:	Daily, weekly and monthly schedules, missed scans and Windows Task Scheduler integration.
+
+25	Application updater:	Signed updates, GitHub Releases integration, update preferences and release notes.
