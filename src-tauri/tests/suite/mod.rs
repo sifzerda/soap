@@ -13,7 +13,7 @@ fn report_preserves_frontend_field_names_and_test_category() {
     let mut stats = DetectionStats::default();
     inspect_file(
         Path::new("test.txt"),
-        TEST_HASH.into(),
+        hex::FromHex::from_hex(TEST_HASH).unwrap(),
         68,
         ClamOutcome::Disabled,
         Verdict::Disabled,
@@ -34,7 +34,7 @@ fn details_are_bounded_but_totals_keep_growing() {
     for i in 0..1001 {
         inspect_file(
             Path::new(&format!("{i}.txt")),
-            TEST_HASH.into(),
+            hex::FromHex::from_hex(TEST_HASH).unwrap(),
             68,
             ClamOutcome::Disabled,
             Verdict::Checked(vec!["Rule".into()]),
@@ -53,7 +53,7 @@ fn two_engines_report_one_file() {
     let mut stats = DetectionStats::default();
     inspect_file(
         path,
-        TEST_HASH.into(),
+        hex::FromHex::from_hex(TEST_HASH).unwrap(),
         68,
         ClamOutcome::Disabled,
         Verdict::Checked(vec!["Fixture".into()]),
@@ -90,7 +90,7 @@ fn failed_rule_scan_is_recorded_separately() {
     let mut stats = DetectionStats::default();
     inspect_file(
         Path::new("fixture"),
-        String::new(),
+        [0; 32],
         0,
         ClamOutcome::Disabled,
         Verdict::Failed("timeout".into()),
@@ -108,7 +108,7 @@ fn three_engines_keep_one_finding_and_ordered_evidence() {
     let mut stats = DetectionStats::default();
     inspect_file(
         Path::new("fixture"),
-        TEST_HASH.into(),
+        hex::FromHex::from_hex(TEST_HASH).unwrap(),
         68,
         ClamOutcome::Verdict(ClamVerdict::Found("Clam test".into())),
         Verdict::Checked(vec!["One".into(), "Two".into()]),

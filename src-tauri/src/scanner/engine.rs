@@ -77,15 +77,17 @@ fn throttle(mode: &PerformanceMode, processed: u64) {
 /* -------------------- SCAN CONTROL -------------------- */
 
 fn check_control(state: &AtomicU8, paused_time: &mut Duration) -> bool {
-    if state.load(Ordering::Acquire) == PAUSED {
-        let pause_start = Instant::now();
-
-        while state.load(Ordering::Acquire) == PAUSED {
-            thread::sleep(PAUSE_INTERVAL);
-        }
-
-        *paused_time += pause_start.elapsed();
+    let status = state.load(Ordering::Acquire);
+    if status != PAUSED {
+        return status != CANCELLED;
     }
+    let pause_start = Instant::now();
+
+    while state.load(Ordering::Acquire) == PAUSED {
+        thread::sleep(PAUSE_INTERVAL);
+    }
+
+    *paused_time += pause_start.elapsed();
 
     state.load(Ordering::Acquire) != CANCELLED
 }
@@ -136,6 +138,195 @@ fn send_progress(progress: &ScanProgress, channel: &Channel<ScanProgress>) -> Re
     channel.send(snapshot).map_err(|error| error.to_string())
 }
 
+type Job = (PathBuf, u64);
+type Completed = (PathBuf, io::Result<HashResult>);
+
+// Only the coordinator updates counts and emits snapshots. Workers own their
+// read buffers, ClamAV sessions and YARA-X scanners for the entire scan.
+struct Coordinator<'a> {
+    state: &'a AtomicU8,
+    enabled: &'a AtomicBool,
+    progress: ScanProgress,
+    channel: Channel<ScanProgress>,
+    start: Instant,
+    last_update: Instant,
+    paused: Duration,
+    max_bytes: u64,
+    results: mpsc::Receiver<Completed>,
+    dispatch: mpsc::Sender<Job>,
+    capacity: usize,
+    inflight: usize,
+    streak: u32,
+}
+
+impl Coordinator<'_> {
+    fn running(&mut self) -> bool {
+        if !check_control(self.state, &mut self.paused) {
+            self.progress.cancelled = true;
+        }
+        !self.progress.cancelled
+    }
+
+    fn publish(&mut self) -> Result<(), String> {
+        update_statistics(&mut self.progress, self.start, self.paused);
+        send_progress(&self.progress, &self.channel)?;
+        self.last_update = Instant::now();
+        Ok(())
+    }
+
+    fn submit(&mut self, path: PathBuf, size: u64) -> Result<(), String> {
+        self.progress.files += 1;
+        self.progress.total_bytes = self.progress.total_bytes.saturating_add(size);
+        let due = self.last_update.elapsed() >= UPDATE_INTERVAL;
+        if due || (self.inflight == 0 && size <= self.max_bytes) {
+            self.progress.current_file = path.to_string_lossy().into_owned();
+        }
+        if due {
+            self.publish()?;
+        }
+        if size > self.max_bytes {
+            self.progress.detection.oversized += 1;
+            return Ok(());
+        }
+        self.dispatch
+            .send((path, size))
+            .map_err(|_| "File workers unavailable.")?;
+        self.inflight += 1;
+        if self.inflight >= self.capacity {
+            // Drain half the queue to amortize switching between traversal and collection.
+            for _ in 0..self.capacity / 2 {
+                self.collect_one()?;
+            }
+        }
+        Ok(())
+    }
+
+    fn collect_one(&mut self) -> Result<(), String> {
+        loop {
+            self.running();
+            match self.results.recv_timeout(PAUSE_INTERVAL) {
+                Ok((path, result)) => {
+                    self.inflight -= 1;
+                    self.record(path, result);
+                    return Ok(());
+                }
+                Err(mpsc::RecvTimeoutError::Timeout) => {
+                    if self.last_update.elapsed() >= UPDATE_INTERVAL {
+                        self.publish()?;
+                    }
+                }
+                Err(mpsc::RecvTimeoutError::Disconnected) => {
+                    return Err("File worker stopped unexpectedly.".into());
+                }
+            }
+        }
+    }
+
+    fn record(&mut self, path: PathBuf, result: io::Result<HashResult>) {
+        match result {
+            Ok(HashResult::Completed {
+                hash,
+                bytes,
+                clamav,
+                yara,
+            }) => {
+                let stats = &mut self.progress.detection;
+                let errors = stats.clamav.errors;
+                let scans = stats.clamav.scanned;
+                inspect_file(&path, hash, bytes, clamav, yara, stats);
+                if stats.clamav.errors > errors {
+                    self.streak += 1;
+                    if self.streak >= 3 && self.enabled.swap(false, Ordering::AcqRel) {
+                        stats.clamav.available = false;
+                        let reason = stats.clamav.last_error.take().unwrap_or_default();
+                        stats.clamav.last_error =
+                            Some(format!("ClamAV stopped after three errors. {reason}"));
+                    }
+                } else if stats.clamav.scanned > scans {
+                    self.streak = 0;
+                }
+            }
+            Ok(HashResult::Cancelled) => self.progress.cancelled = true,
+            Ok(HashResult::Oversized) => self.progress.detection.oversized += 1,
+            Err(error) => {
+                self.progress.detection.hash_errors += 1;
+                record_error(&mut self.progress, &path, error);
+            }
+        }
+    }
+
+    fn traverse(
+        &mut self,
+        mut pending: Vec<PathBuf>,
+        mode: &PerformanceMode,
+    ) -> Result<(), String> {
+        let mut processed = 0;
+        while let Some(path) = pending.pop() {
+            if !self.running() {
+                break;
+            }
+            // Recheck queued directories before entering them. A directory may
+            // have become a reparse point since its parent was enumerated.
+            let meta = match fs::symlink_metadata(&path) {
+                Ok(meta) => meta,
+                Err(e) => {
+                    record_error(&mut self.progress, &path, e);
+                    continue;
+                }
+            };
+            if is_reparse_point(&meta) {
+                self.progress.skipped += 1;
+                continue;
+            }
+            if meta.is_file() {
+                self.submit(path, meta.len())?;
+                continue;
+            }
+            let entries = match fs::read_dir(&path) {
+                Ok(entries) => entries,
+                Err(e) => {
+                    record_error(&mut self.progress, &path, e);
+                    continue;
+                }
+            };
+            self.progress.directories += 1;
+            for entry in entries {
+                if !self.running() {
+                    return Ok(());
+                }
+                processed += 1;
+                throttle(mode, processed);
+                let entry = match entry {
+                    Ok(entry) => entry,
+                    Err(e) => {
+                        record_error(&mut self.progress, &path, e);
+                        continue;
+                    }
+                };
+                let meta = match entry.metadata() {
+                    Ok(meta) => meta,
+                    Err(e) => {
+                        record_error(&mut self.progress, &entry.path(), e);
+                        continue;
+                    }
+                };
+                if is_reparse_point(&meta) {
+                    self.progress.skipped += 1;
+                } else if meta.is_file() {
+                    self.submit(entry.path(), meta.len())?;
+                    continue;
+                } else if meta.is_dir() {
+                    pending.push(entry.path());
+                }
+                if self.last_update.elapsed() >= UPDATE_INTERVAL {
+                    self.progress.current_file = path.to_string_lossy().into_owned();
+                    self.publish()?;
+                }
+            }
+        }
+        Ok(())
+    }
+}
 /* -------------------- FILESYSTEM SCANNER -------------------- */
 
 pub fn scan(
@@ -148,22 +339,14 @@ pub fn scan(
     yara_source: Option<String>,
 ) -> Result<ScanProgress, String> {
     let start = Instant::now();
-
-    let mut last_update = Instant::now();
-    let mut paused_time = Duration::ZERO;
     let mut progress = ScanProgress::default();
-    let mut pending = targets;
-    let mut processed = 0_u64;
     let workers = match performance {
-        _ if pending.len() == 1 && pending[0].is_file() => 1,
+        _ if matches!(targets.as_slice(), [target] if target.is_file()) => 1,
         PerformanceMode::Low => 1,
         PerformanceMode::Balanced => 2,
         PerformanceMode::High => 4,
     };
     let max_bytes = max_file_size_mb.clamp(1, 1024) * 1024 * 1024;
-
-    /* -------------------- CLAMAV INITIALISATION -------------------- */
-
     progress.detection.clamav.enabled = enable_clamav;
 
     if enable_clamav {
@@ -190,10 +373,13 @@ pub fn scan(
     send_progress(&progress, &channel)?;
     let enabled = AtomicBool::new(progress.detection.clamav.available);
     let abort = AtomicBool::new(false);
-    let (dispatch, queue) = mpsc::channel::<(PathBuf, u64)>();
+
+    // Each queued, executing or completed job occupies a slot until collected.
+    let capacity = workers * 32;
+    let (dispatch, queue) = mpsc::channel::<Job>();
     let queue = Mutex::new(queue);
-    thread::scope(|scope| -> Result<(), String> {
-        let (completed, results) = mpsc::channel::<(PathBuf, io::Result<HashResult>)>();
+    thread::scope(|scope| {
+        let (completed, results) = mpsc::channel::<Completed>();
         let queue = &queue;
         let abort = &abort;
         let enabled = &enabled;
@@ -241,203 +427,43 @@ pub fn scan(
                 }
             });
         }
+
         drop(completed);
-        // Each dispatched job holds a slot until its outcome is aggregated.
-        let mut pending_jobs = 0usize;
-        let mut streak = 0;
-        let mut collect = |progress: &mut ScanProgress,
-                           paused_time: &mut Duration,
-                           inflight: &mut usize,
-                           threshold: usize,
-                           last: &mut Instant|
-         -> Result<(), String> {
-            while *inflight >= threshold {
-                check_control(state, paused_time);
-                let (path, result) = match results.recv_timeout(Duration::from_millis(100)) {
-                    Ok(pair) => pair,
-                    Err(mpsc::RecvTimeoutError::Timeout) => {
-                        if last.elapsed() >= UPDATE_INTERVAL {
-                            update_statistics(progress, start, *paused_time);
-                            send_progress(progress, &channel)?;
-                            *last = Instant::now();
-                        }
-                        continue;
-                    }
-                    Err(_) => return Err("File worker stopped unexpectedly.".into()),
-                };
-                *inflight -= 1;
-                match result {
-                    Ok(HashResult::Completed {
-                        hash,
-                        bytes,
-                        clamav,
-                        yara,
-                    }) => {
-                        let stats = &mut progress.detection;
-                        let errors = stats.clamav.errors;
-                        let scans = stats.clamav.scanned;
-                        inspect_file(&path, hash, bytes, clamav, yara, stats);
-                        if stats.clamav.errors > errors {
-                            streak += 1;
-                            if streak >= 3 && enabled.swap(false, Ordering::AcqRel) {
-                                stats.clamav.available = false;
-                                let reason = stats.clamav.last_error.take().unwrap_or_default();
-                                stats.clamav.last_error =
-                                    Some(format!("ClamAV stopped after three errors. {reason}"));
-                            }
-                        } else if stats.clamav.scanned > scans {
-                            streak = 0;
-                        }
-                    }
-                    Ok(HashResult::Cancelled) => progress.cancelled = true,
-                    Ok(HashResult::Oversized) => progress.detection.oversized += 1,
-                    Err(error) => {
-                        progress.detection.hash_errors += 1;
-                        record_error(progress, &path, error);
-                    }
-                }
+        let mut run = Coordinator {
+            state,
+            enabled,
+            progress,
+            channel,
+            start,
+            last_update: Instant::now(),
+            paused: Duration::ZERO,
+            max_bytes,
+            results,
+            dispatch,
+            capacity,
+            inflight: 0,
+            streak: 0,
+        };
+        let work: Result<(), String> = (|| {
+            run.traverse(targets, &performance)?;
+            while run.inflight > 0 {
+                run.collect_one()?;
             }
             Ok(())
-        };
-        macro_rules! submit {
-            ($path:expr, $meta:expr) => {{
-                let path = $path;
-                let metadata = $meta;
-                progress.files += 1;
-                progress.total_bytes = progress.total_bytes.saturating_add(metadata.len());
-
-                if pending_jobs == 0 || last_update.elapsed() >= UPDATE_INTERVAL {
-                    progress.current_file = path.to_string_lossy().into_owned();
-                }
-
-                if metadata.len() > max_bytes {
-                    progress.detection.oversized += 1;
-                } else {
-                    dispatch
-                        .send((path, metadata.len()))
-                        .map_err(|_| "File workers unavailable.".to_string())?;
-                    pending_jobs += 1;
-                    collect(
-                        &mut progress,
-                        &mut paused_time,
-                        &mut pending_jobs,
-                        workers * 4,
-                        &mut last_update,
-                    )?;
-                }
-            }};
-        }
-        let work = (|| -> Result<(), String> {
-            'scan: while let Some(directory) = pending.pop() {
-                if !check_control(state, &mut paused_time) {
-                    progress.cancelled = true;
-                    break;
-                }
-
-                let metadata = match fs::symlink_metadata(&directory) {
-                    Ok(metadata) => metadata,
-
-                    Err(error) => {
-                        record_error(&mut progress, &directory, error);
-                        continue;
-                    }
-                };
-
-                if is_reparse_point(&metadata) {
-                    progress.skipped += 1;
-                    continue;
-                }
-
-                if metadata.is_file() {
-                    submit!(directory, metadata);
-                    continue;
-                }
-                let entries = match fs::read_dir(&directory) {
-                    Ok(entries) => entries,
-
-                    Err(error) => {
-                        record_error(&mut progress, &directory, error);
-                        continue;
-                    }
-                };
-
-                progress.directories += 1;
-
-                for entry in entries {
-                    if !check_control(state, &mut paused_time) {
-                        progress.cancelled = true;
-                        break 'scan;
-                    }
-
-                    processed += 1;
-
-                    throttle(&performance, processed);
-
-                    let entry = match entry {
-                        Ok(entry) => entry,
-
-                        Err(error) => {
-                            record_error(&mut progress, &directory, error);
-                            continue;
-                        }
-                    };
-
-                    let metadata = match entry.metadata() {
-                        Ok(metadata) => metadata,
-
-                        Err(error) => {
-                            record_error(&mut progress, &entry.path(), error);
-                            continue;
-                        }
-                    };
-
-                    if is_reparse_point(&metadata) {
-                        progress.skipped += 1;
-                        continue;
-                    }
-
-                    if metadata.is_dir() {
-                        pending.push(entry.path());
-                    } else if metadata.is_file() {
-                        submit!(entry.path(), metadata);
-                    }
-                    if last_update.elapsed() >= UPDATE_INTERVAL {
-                        progress.current_file = entry.path().to_string_lossy().into_owned();
-
-                        update_statistics(&mut progress, start, paused_time);
-
-                        send_progress(&progress, &channel)?;
-
-                        last_update = Instant::now();
-                    }
-                }
-            }
-
-            drop(dispatch);
-            collect(
-                &mut progress,
-                &mut paused_time,
-                &mut pending_jobs,
-                1,
-                &mut last_update,
-            )
         })();
         if work.is_err() {
             abort.store(true, Ordering::Release);
         }
-        work
-    })?;
-    if state.load(Ordering::Acquire) == CANCELLED {
-        progress.cancelled = true;
-    }
-
-    update_statistics(&mut progress, start, paused_time);
-
-    progress.current_file.clear();
-
-    Ok(progress)
+        work?;
+        run.progress.cancelled |= state.load(Ordering::Acquire) == CANCELLED;
+        update_statistics(&mut run.progress, run.start, run.paused);
+        Ok(run.progress)
+    })
 }
-
 #[cfg(test)]
 #[path = "../../tests/suite/single_file.rs"]
 mod single_file;
+
+#[cfg(test)]
+#[path = "../../tests/suite/scanner.rs"]
+mod scanner_tests;

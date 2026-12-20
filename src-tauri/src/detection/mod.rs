@@ -16,7 +16,7 @@ use hasher::ClamOutcome;
 /// Account for every engine, but record at most one finding per file.
 pub fn inspect_file(
     path: &Path,
-    hash: String,
+    hash: [u8; 32],
     size: u64,
     outcome: ClamOutcome,
     rules: yara::Verdict,
@@ -101,7 +101,7 @@ pub fn inspect_file(
         name,
         source,
         path: path.to_string_lossy().into_owned(),
-        hash,
+        hash: hex::encode(hash),
         size,
     });
 }
@@ -116,7 +116,7 @@ mod tests {
     fn recognises_eicar_signature() {
         let hash = "275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f";
 
-        let signature = signatures::lookup(hash).unwrap();
+        let signature = signatures::lookup(&hex::FromHex::from_hex(hash).unwrap()).unwrap();
 
         assert_eq!(signature.category, DetectionCategory::Test);
     }
@@ -125,14 +125,14 @@ mod tests {
     fn recognises_known_malware_signature() {
         let hash = "ed01ebfbc9eb5bbea545af4d01bf5f1071661840480439c6e5babe8e080e41aa";
 
-        let signature = signatures::lookup(hash).unwrap();
+        let signature = signatures::lookup(&hex::FromHex::from_hex(hash).unwrap()).unwrap();
 
         assert_eq!(signature.category, DetectionCategory::Malware);
     }
 
     #[test]
     fn ignores_unknown_hashes() {
-        let hash = hex::encode(Sha256::digest(b"Soap harmless test file"));
+        let hash = Sha256::digest(b"Soap harmless test file").into();
 
         assert!(signatures::lookup(&hash).is_none());
     }
@@ -155,7 +155,7 @@ mod combined_tests {
         let mut stats = DetectionStats::default();
         inspect_file(
             Path::new("fixture"),
-            signatures::SIGNATURES[0].hash.into(),
+            signatures::SIGNATURES[0].hash,
             68,
             ClamOutcome::Verdict(ClamVerdict::Found("Eicar-Test".into())),
             yara::Verdict::Disabled,
@@ -176,7 +176,7 @@ mod combined_tests {
         let mut stats = DetectionStats::default();
         inspect_file(
             Path::new("fixture"),
-            signatures::SIGNATURES[1].hash.into(),
+            signatures::SIGNATURES[1].hash,
             1,
             ClamOutcome::Error("offline".into()),
             yara::Verdict::Disabled,
