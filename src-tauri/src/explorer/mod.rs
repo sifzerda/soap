@@ -37,3 +37,34 @@ pub fn explorer_menu(enable: Option<bool>) -> Result<String, String> {
         Ok("unsupported".into())
     }
 }
+
+#[cfg(windows)]
+mod reveal;
+
+#[tauri::command]
+pub async fn reveal_finding(
+    app: tauri::AppHandle,
+    id: i64,
+    index: usize,
+) -> crate::error::AppResult<()> {
+    use crate::error::AppError;
+    #[cfg(windows)]
+    {
+        #[derive(serde::Deserialize)]
+        struct Location {
+            path: String,
+        }
+        let json = crate::database::history::get_finding(app, id, index).await?;
+        let location: Location = serde_json::from_str(&json)?;
+        crate::error::blocking(move || {
+            let file = request::saved_file(location.path).map_err(AppError::Explorer)?;
+            reveal::select(&file).map_err(AppError::Explorer)
+        })
+        .await
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (app, id, index);
+        Err(AppError::Invalid("Explorer selection requires Windows."))
+    }
+}

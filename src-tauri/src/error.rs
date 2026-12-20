@@ -20,6 +20,8 @@ pub enum AppError {
     #[error("{0}")]
     Scanner(String),
     #[error("{0}")]
+    Explorer(String),
+    #[error("{0}")]
     ClamAv(String),
     #[error("{0}")]
     Rules(String),

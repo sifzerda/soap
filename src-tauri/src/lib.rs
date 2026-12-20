@@ -62,6 +62,7 @@ pub fn run() {
             background::background_settings,
             explorer::explorer_menu,
             explorer::take_explorer_request,
+            explorer::reveal_finding,
             quarantine::quarantine_file,
             quarantine::list_quarantine,
             quarantine::restore_file,
