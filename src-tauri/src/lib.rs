@@ -1,15 +1,107 @@
-// Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
+use crate::error::{AppError, AppResult, blocking, maintenance};
+mod background;
+mod clamav;
+mod database;
+mod detection;
+mod diagnostics;
+mod error;
+mod explorer;
+mod quarantine;
+mod scanner;
+
+use scanner::{ScannerState, cancel_scan, pause_scan, resume_scan, start_scan};
+
+use database::history::{get_scan_history, get_scan_report};
+
+use clamav::{
+    control_engine, definition_status, get_clamav_status, set_engine_idle, update_definitions,
+};
+
+static MAINTENANCE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 #[tauri::command]
-fn greet(name: &str) -> String {
-    format!("Hello, {}! You've been greeted from Rust!", name)
+async fn validate_yara(source: String) -> AppResult<detection::yara::Stats> {
+    blocking(move || {
+        let _guard = maintenance("Finish the scan or update before validating rules.")?;
+        detection::yara::compile(&source)
+            .map(|(_, stats)| stats)
+            .map_err(AppError::Rules)
+    })
+    .await
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(windows)]
+    let builder = {
+        use tauri::{Emitter, Manager};
+        explorer::accept(
+            &std::env::args_os()
+                .map(|v| v.to_string_lossy().into_owned())
+                .collect::<Vec<_>>(),
+        );
+        builder.plugin(tauri_plugin_single_instance::init(|app, args, _| {
+            explorer::accept(&args);
+            let _ = app.emit("soap-explorer", ());
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.show();
+                let _ = window.unminimize();
+                let _ = window.set_focus();
+            }
+        }))
+    };
+    #[cfg(windows)]
+    let builder = builder.on_window_event(background::window_event);
+    builder
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![greet])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .manage(ScannerState::default())
+        .manage(database::Database::default())
+        .invoke_handler(tauri::generate_handler![
+            validate_yara,
+            background::background_settings,
+            explorer::explorer_menu,
+            explorer::take_explorer_request,
+            explorer::reveal_finding,
+            quarantine::quarantine_file,
+            quarantine::list_quarantine,
+            quarantine::restore_file,
+            quarantine::remove_quarantined,
+            quarantine::removal_history,
+            start_scan,
+            pause_scan,
+            resume_scan,
+            cancel_scan,
+            get_scan_history,
+            get_scan_report,
+            get_clamav_status,
+            control_engine,
+            set_engine_idle,
+            definition_status,
+            clamav::verify_definitions,
+            update_definitions,
+        ])
+        .setup(|_app| {
+            use tauri::Manager;
+            if let Ok(dir) = _app.path().app_log_dir() {
+                diagnostics::init(dir);
+            }
+            #[cfg(windows)]
+            if background::setup(_app.handle()).is_err() {
+                tracing::warn!(name: "tray_setup_failed", target: "soap", "");
+            }
+            clamav::lifecycle::start_idle_timer();
+            Ok(())
+        })
+        .build(tauri::generate_context!())
+        .expect("Error while building Soap")
+        .run(|_, event| {
+            if matches!(event, tauri::RunEvent::Exit) {
+                clamav::lifecycle::exit();
+            }
+        });
 }
+
+#[cfg(test)]
+#[path = "../tests/suite/mod.rs"]
+mod regression_tests;

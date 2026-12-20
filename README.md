@@ -92,3 +92,20 @@ foreach ($folder in $folders) {
 }
 
 ```
+
+- React component and Zustand store
+- Rust filesystem scanning engine
+- Tauri's IPC channels to deliver progress updates from Rust to React.
+- SHA-256 file hashing and malware detection using Rust
+- ClamAV and YARA-X and Native Rust YARA-X integration
+- SQLite
+
+
+npm run verify will run:
+1. Frontend unit tests.
+2. Rust unit and integration tests.
+3. TypeScript type checking.
+4. Vite production build.
+5. Rust Clippy analysis.
+
+

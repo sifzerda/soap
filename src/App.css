@@ -1,12 +1,24 @@
 @import "tailwindcss";
 
+@theme {
+    --color-background: #0c1015;
+    --color-sidebar: #10151c;
+    --color-panel: #141a22;
+    --color-hover: #1b232e;
+    --color-border: #242e3a;
+    --color-accent: #22d3ee;
+    --color-muted: #8996a8;
+    --color-heading: #eef2f7;
+}
+
 :root {
     font-family: "Segoe UI", Arial, sans-serif;
-    color: #e4e4e7;
-    background-color: #09090b;
+    color: #eef2f7;
+    background: #0c1015;
     font-synthesis: none;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
+    color-scheme: dark;
 }
 
 * {
@@ -23,12 +35,64 @@ body,
 
 body {
     overflow: hidden;
+    user-select: none;
 }
 
 button {
     cursor: pointer;
+    transition: background-color 150ms, color 150ms, border-color 150ms;
 }
 
 button:disabled {
     cursor: not-allowed;
+    opacity: 0.5;
+}
+
+button:focus-visible {
+    outline: 2px solid #22d3ee;
+    outline-offset: 3px;
+}
+
+input,
+textarea,
+.selectable {
+    user-select: text;
+}
+
+::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+}
+
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+    background: #2d3745;
+    border-radius: 10px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: #3c4859;
+}
+
+@keyframes scan-progress {
+    0% {
+        transform: translateX(-100%);
+    }
+
+    100% {
+        transform: translateX(300%);
+    }
+}
+
+.scan-progress {
+    animation: scan-progress 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .scan-progress {
+        animation: none;
+    }
 }
