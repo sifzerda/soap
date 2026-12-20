@@ -30,11 +30,11 @@ struct Manager {
 
 impl Manager {
     fn reap(&mut self) -> io::Result<()> {
-        if let Some(child) = self.child.as_mut() {
-            if child.try_wait()?.is_some() {
-                self.child = None;
-                self.touched = None;
-            }
+        if let Some(child) = self.child.as_mut()
+            && child.try_wait()?.is_some()
+        {
+            self.child = None;
+            self.touched = None;
         }
         Ok(())
     }
@@ -89,7 +89,7 @@ impl Drop for Activity {
     }
 }
 
-pub fn monitor() {
+pub fn start_idle_timer() {
     thread::spawn(|| {
         loop {
             thread::sleep(Duration::from_secs(5));
@@ -98,10 +98,8 @@ pub fn monitor() {
                 if engine.exiting {
                     break;
                 }
-                if engine.expired(IDLE_SECONDS.load(Ordering::Acquire)) {
-                    if let Err(e) = engine.stop() {
-                        eprintln!("Idle shutdown failed: {e}");
-                    }
+                if engine.expired(IDLE_SECONDS.load(Ordering::Acquire)) && engine.stop().is_err() {
+                    tracing::warn!(name: "idle_shutdown_failed", target: "soap", "");
                 }
             }
         }
@@ -111,8 +109,8 @@ pub fn monitor() {
 pub fn exit() {
     let mut engine = lock();
     engine.exiting = true;
-    if let Err(e) = engine.stop() {
-        eprintln!("ClamAV shutdown failed: {e}");
+    if engine.stop().is_err() {
+        tracing::warn!(name: "engine_shutdown_failed", target: "soap", "");
     }
 }
 
@@ -169,7 +167,7 @@ fn spawn() -> Result<Child, String> {
 }
 
 fn ready() -> bool {
-    client::ping().and_then(|_| client::version()).is_ok()
+    client::version().is_ok()
 }
 
 // Caller holds MAINTENANCE, so another start, stop, update or idle timeout cannot interfere.
@@ -190,7 +188,9 @@ pub fn ensure(cancelled: impl Fn() -> bool) -> Result<(), String> {
             return Err("Soap is closing.".into());
         }
         if engine.child.is_some() {
-            return Err("The managed engine is unresponsive. Stop and start it in Settings.".into());
+            return Err(
+                "The managed engine is unresponsive. Stop and start it in Settings.".into(),
+            );
         }
         engine.child = Some(spawn()?);
         engine.starting = true;

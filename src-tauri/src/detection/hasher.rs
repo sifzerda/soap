@@ -19,7 +19,7 @@ pub enum ClamOutcome {
 
 pub enum HashResult {
     Completed {
-        hash: String,
+        hash: [u8; 32],
         bytes: u64,
         clamav: ClamOutcome,
         yara: super::yara::Verdict,
@@ -95,11 +95,11 @@ pub fn hash_file(
 
         yara.push(&buffer[..count]);
         hasher.update(&buffer[..count]);
-        if let Some(socket) = stream.as_mut() {
-            if let Err(e) = socket.send_chunk(&buffer[..count]) {
-                clamav = ClamOutcome::Error(e.to_string());
-                stream = None;
-            }
+        if let Some(socket) = stream.as_mut()
+            && let Err(e) = socket.send_chunk(&buffer[..count])
+        {
+            clamav = ClamOutcome::Error(e.to_string());
+            stream = None;
         }
     }
 
@@ -129,7 +129,7 @@ pub fn hash_file(
         return Ok(HashResult::Cancelled);
     }
     let yara = yara.finish();
-    let hash = hex::encode(hasher.finalize());
+    let hash = hasher.finalize().into();
 
     Ok(HashResult::Completed {
         hash,

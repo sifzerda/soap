@@ -1,58 +1,25 @@
+use crate::error::AppResult;
 pub mod history;
 pub mod models;
 
+mod store;
 use rusqlite::Connection;
+pub(crate) use store::Database;
 
-use std::{fs, path::PathBuf, time::Duration};
+use std::{fs, path::PathBuf};
 
 use tauri::{AppHandle, Manager};
 
 /* -------------------- DATABASE LOCATION -------------------- */
 
-pub fn database_path(app: &AppHandle) -> Result<PathBuf, String> {
-    let directory = app
-        .path()
-        .app_local_data_dir()
-        .map_err(|error| error.to_string())?;
+pub fn database_path(app: &AppHandle) -> AppResult<PathBuf> {
+    let directory = app.path().app_local_data_dir()?;
 
-    fs::create_dir_all(&directory).map_err(|error| error.to_string())?;
+    fs::create_dir_all(&directory)?;
 
     Ok(directory.join("soap.db"))
 }
 
-/* -------------------- DATABASE CONNECTION -------------------- */
-
-pub fn connect(app: &AppHandle) -> Result<Connection, String> {
-    let path = database_path(app)?;
-
-    let connection = Connection::open(path).map_err(|error| error.to_string())?;
-
-    connection
-        .busy_timeout(Duration::from_secs(5))
-        .map_err(|error| error.to_string())?;
-
-    connection
-        .execute_batch(
-            "
-        PRAGMA foreign_keys = ON;
-
-        CREATE TABLE IF NOT EXISTS scans (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            kind TEXT NOT NULL,
-            started INTEGER NOT NULL,
-            finished INTEGER NOT NULL,
-            roots TEXT NOT NULL,
-            report TEXT NOT NULL
-        );
-
-        CREATE INDEX IF NOT EXISTS idx_scans_started
-        ON scans(started DESC);
-
-        CREATE INDEX IF NOT EXISTS idx_scans_kind
-        ON scans(kind);
-        ",
-        )
-        .map_err(|error| error.to_string())?;
-
-    Ok(connection)
+fn with_db<T>(app: &AppHandle, op: impl FnOnce(&mut Connection) -> AppResult<T>) -> AppResult<T> {
+    app.state::<Database>().with(|| database_path(app), op)
 }

@@ -29,10 +29,11 @@ pub(super) fn connect() -> io::Result<TcpStream> {
 /* -------------------- COMMAND -------------------- */
 
 pub(super) fn send_command(command: &str) -> io::Result<String> {
-    let mut stream = connect()?;
+    request(connect()?, command)
+}
 
+fn request(mut stream: TcpStream, command: &str) -> io::Result<String> {
     stream.write_all(command.as_bytes())?;
-    stream.flush()?;
 
     let mut reader = BufReader::new(stream).take(MAX_RESPONSE_SIZE);
     let mut response = String::new();
@@ -46,22 +47,14 @@ pub(super) fn send_command(command: &str) -> io::Result<String> {
     Ok(response.trim().to_string())
 }
 
-/* -------------------- PING -------------------- */
-
-pub fn ping() -> io::Result<()> {
-    let response = send_command("nPING\n")?;
-
-    if response != "PONG" {
-        return Err(io::Error::other("Unexpected ClamAV response."));
-    }
-
-    Ok(())
-}
-
 /* -------------------- VERSION -------------------- */
 
 pub fn version() -> io::Result<String> {
-    let response = send_command("nVERSION\n")?;
+    probe(connect()?)
+}
+
+fn probe(stream: TcpStream) -> io::Result<String> {
+    let response = request(stream, "nVERSION\n")?;
 
     if !response.starts_with("ClamAV ") {
         return Err(io::Error::other("Invalid ClamAV version response."));
@@ -69,3 +62,6 @@ pub fn version() -> io::Result<String> {
 
     Ok(response)
 }
+#[cfg(test)]
+#[path = "../../tests/suite/clamav_probe.rs"]
+mod probe_tests;

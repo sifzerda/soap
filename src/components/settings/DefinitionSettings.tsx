@@ -1,3 +1,4 @@
+import { isScanActive } from "../../utils/scanState";
 import { schedules, nextCheck } from "../../utils/definitionSchedule";
 import { useEffect, useState } from "react";
 import { Database, Download, LoaderCircle, RefreshCw } from "lucide-react";
@@ -13,7 +14,7 @@ const date = (value?: number | null) => value ? new Date(value).toLocaleString()
 export default function DefinitionSettings() {
     const { info, checking, phase, error, message, lastCheck, lastChange, refresh, update, hours, schedule, retry, history, baseline, verify, integrity } = useDefinitions();
     const engine = useClamAVStore((state) => state.status);
-    const scanning = useScanStore((s) => s.status === "scanning" || s.status === "paused");
+    const scanning = useScanStore((s) => isScanActive(s.status));
     const engineBusy = useEngine((s) => !!s.action);
     const busy = !!phase || checking;
     const [now, setNow] = useState(Date.now);

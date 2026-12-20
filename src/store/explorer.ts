@@ -1,3 +1,4 @@
+import { isScanActive } from "../utils/scanState";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import useScanStore from "./useScanStore";
@@ -7,7 +8,7 @@ import useDefinitions from "./useDefinitions";
 
 let pending: string | null = null;
 let reading = false;
-const busy = () => ["scanning", "paused"].includes(useScanStore.getState().status) ||
+const busy = () => isScanActive(useScanStore.getState().status) ||
     !!useEngine.getState().action || !!useDefinitions.getState().phase;
 
 export function initialiseExplorer() {

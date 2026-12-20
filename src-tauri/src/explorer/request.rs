@@ -31,13 +31,26 @@ fn valid(s: &str) -> bool {
                 stem.as_str(),
                 "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$"
             )
-            && !(stem.len() == 4
-                && (stem.starts_with("COM") || stem.starts_with("LPT"))
-                && stem.as_bytes()[3].is_ascii_digit())
+            && !((stem.starts_with("COM") || stem.starts_with("LPT"))
+                && matches!(
+                    &stem[3..],
+                    "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³"
+                ))
     })
 }
 
 pub fn target(s: String) -> Result<PathBuf, String> {
+    checked_target(s, false)
+}
+
+pub(super) fn saved_file(s: String) -> Result<PathBuf, String> {
+    if s.encode_utf16().count() >= 260 {
+        return Err("This path is too long for Explorer selection.".into());
+    }
+    checked_target(s, true)
+}
+
+fn checked_target(s: String, file_only: bool) -> Result<PathBuf, String> {
     if !valid(&s) {
         return Err("Invalid Explorer selection.".into());
     }
@@ -51,20 +64,33 @@ pub fn target(s: String) -> Result<PathBuf, String> {
         }
     }
     let path = PathBuf::from(s);
+    verify_path(&path, file_only)?;
+    Ok(path)
+}
+
+fn verify_path(path: &std::path::Path, file_only: bool) -> Result<(), String> {
     for part in path.ancestors().collect::<Vec<_>>().into_iter().rev() {
-        let meta = std::fs::symlink_metadata(part).map_err(|e| e.to_string())?;
+        let meta = std::fs::symlink_metadata(part).map_err(|e| match e.kind() {
+            std::io::ErrorKind::NotFound => {
+                "The item is missing. It may have been moved or quarantined.".to_string()
+            }
+            _ => e.to_string(),
+        })?;
         #[cfg(windows)]
         {
             use std::os::windows::fs::MetadataExt;
             if meta.file_attributes() & 0x400 != 0 {
-                return Err("Explorer scans skip reparse points.".into());
+                return Err("Explorer actions do not support reparse points.".into());
             }
+        }
+        if file_only && part == path && !meta.is_file() {
+            return Err("The saved path no longer points to a regular file.".into());
         }
         if !(meta.is_file() || meta.is_dir()) {
             return Err("Select a regular file or folder.".into());
         }
     }
-    Ok(path)
+    Ok(())
 }
 
 pub fn command(exe: &str) -> String {

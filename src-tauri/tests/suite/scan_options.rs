@@ -1,0 +1,27 @@
+use super::*;
+
+#[test]
+fn scan_request_decodes_frontend_fields() {
+    for (name, origin) in [
+        ("manual", ScanOrigin::Manual),
+        ("scheduled", ScanOrigin::Scheduled),
+        ("explorer", ScanOrigin::Explorer),
+    ] {
+        let options:ScanOptions=serde_json::from_value(serde_json::json!({
+            "scanType":"custom", "origin":name,"customPath":"C:\\Example",
+            "performance":"balanced","maxFileSizeMb":100,"enableClamav":true,"autoStart":false,"yaraSource":""
+        })).unwrap();
+        assert_eq!(options.origin, origin);
+        assert!(matches!(options.scan_type, ScanType::Custom));
+        assert!(matches!(options.performance, PerformanceMode::Balanced));
+        assert_eq!(options.custom_path.as_deref(), Some(r"C:\Example"));
+        assert_eq!(options.max_file_size_mb, 100);
+        assert!(options.enable_clamav && !options.auto_start);
+        assert_eq!(options.yara_source.as_deref(), Some(""));
+    }
+}
+
+#[test]
+fn unknown_scan_origin_is_rejected() {
+    assert!(serde_json::from_str::<ScanOrigin>(r#""unknown""#).is_err());
+}

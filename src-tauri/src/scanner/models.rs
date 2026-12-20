@@ -1,5 +1,5 @@
-use serde::{Deserialize, Serialize};
 use crate::detection::models::DetectionStats;
+use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -15,6 +15,27 @@ pub enum PerformanceMode {
     Low,
     Balanced,
     High,
+}
+
+#[derive(Debug, Deserialize, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum ScanOrigin {
+    Manual,
+    Scheduled,
+    Explorer,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScanOptions {
+    pub scan_type: ScanType,
+    pub origin: ScanOrigin,
+    pub custom_path: Option<String>,
+    pub performance: PerformanceMode,
+    pub max_file_size_mb: u64,
+    pub enable_clamav: bool,
+    pub auto_start: bool,
+    pub yara_source: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -46,3 +67,6 @@ pub struct ScanResult {
     pub progress: ScanProgress,
     pub history_error: Option<String>,
 }
+#[cfg(test)]
+#[path = "../../tests/suite/scan_options.rs"]
+mod options_tests;

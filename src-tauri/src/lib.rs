@@ -1,7 +1,10 @@
+use crate::error::{AppError, AppResult, blocking, maintenance};
 mod background;
 mod clamav;
 mod database;
 mod detection;
+mod diagnostics;
+mod error;
 mod explorer;
 mod quarantine;
 mod scanner;
@@ -17,15 +20,14 @@ use clamav::{
 static MAINTENANCE: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 #[tauri::command]
-async fn validate_yara(source: String) -> Result<detection::yara::Stats, String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        let _guard = MAINTENANCE
-            .try_lock()
-            .map_err(|_| "Finish the scan or update before validating rules.".to_string())?;
-        detection::yara::compile(&source).map(|(_, stats)| stats)
+async fn validate_yara(source: String) -> AppResult<detection::yara::Stats> {
+    blocking(move || {
+        let _guard = maintenance("Finish the scan or update before validating rules.")?;
+        detection::yara::compile(&source)
+            .map(|(_, stats)| stats)
+            .map_err(AppError::Rules)
     })
     .await
-    .map_err(|e| e.to_string())?
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -52,14 +54,15 @@ pub fn run() {
     #[cfg(windows)]
     let builder = builder.on_window_event(background::window_event);
     builder
-        .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .manage(ScannerState::default())
+        .manage(database::Database::default())
         .invoke_handler(tauri::generate_handler![
             validate_yara,
             background::background_settings,
             explorer::explorer_menu,
             explorer::take_explorer_request,
+            explorer::reveal_finding,
             quarantine::quarantine_file,
             quarantine::list_quarantine,
             quarantine::restore_file,
@@ -79,11 +82,15 @@ pub fn run() {
             update_definitions,
         ])
         .setup(|_app| {
-            #[cfg(windows)]
-            if let Err(e) = background::setup(_app.handle()) {
-                eprintln!("Tray setup failed: {e}");
+            use tauri::Manager;
+            if let Ok(dir) = _app.path().app_log_dir() {
+                diagnostics::init(dir);
             }
-            clamav::lifecycle::monitor();
+            #[cfg(windows)]
+            if background::setup(_app.handle()).is_err() {
+                tracing::warn!(name: "tray_setup_failed", target: "soap", "");
+            }
+            clamav::lifecycle::start_idle_timer();
             Ok(())
         })
         .build(tauri::generate_context!())

@@ -1,7 +1,7 @@
 // src/types/scanner.ts
 
 export type PerformanceMode = "low" | "balanced" | "high";
-export type DetectionCategory = "malware" | "test";
+type DetectionCategory = "malware" | "test";
 
 export interface ScanError {
     path: string;
@@ -70,7 +70,7 @@ export interface ScanResult {
     historyError: string | null;
 }
 
-export interface ClamStats {
+interface ClamStats {
     enabled: boolean;
     available: boolean;
     scanned: number;

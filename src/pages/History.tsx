@@ -1,85 +1,13 @@
 import { useEffect, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
 import { RefreshCw, Search } from "lucide-react";
-import useScanStore from "../store/useScanStore";
-import type { ScanProgress } from "../types/scanner";
-import DetectionResults from "../components/scanner/DetectionResults";
-import EngineStatistics from "../components/scanner/EngineStatistics";
-import ScanErrors from "../components/scanner/ScanErrors";
-import { formatTime } from "../utils/formatTime";
-import { formatBytes } from "../utils/formatBytes";
-
-export interface Entry {
-    id: number;
-    kind: string;
-    roots: string;
-    started: number;
-    finished: number;
-    cancelled: boolean;
-    files: number;
-    malwareCount: number;
-    testCount: number;
-}
-
-export interface HistoryPage {
-    entries: Entry[];
-    total: number;
-}
-
-export function Report({ entry }: { entry: Entry }) {
-    const [report, setReport] = useState<ScanProgress | null>(null);
-    const [error, setError] = useState("");
-
-    useEffect(() => {
-        let active = true;
-        invoke<string>("get_scan_report", { id: entry.id }).then((value) => {
-            if (!active) return;
-            const data = JSON.parse(value) as ScanProgress;
-            if (!Array.isArray(data.detection?.detections) || !Array.isArray(data.errorDetails)) {
-                throw new Error("This report uses an unsupported format.");
-            }
-            setReport(data);
-        }).catch((reason) => { if (active) setError(String(reason)); });
-        return () => { active = false; };
-    }, [entry.id]);
-
-    if (error) return <p role="alert" className="p-5 text-red-400">{error}</p>;
-    if (!report) return <p className="p-5">Loading report…</p>;
-
-    return (
-        <div className="border-t border-border p-5 text-sm">
-            <p className="selectable whitespace-pre-wrap break-all text-muted">{entry.roots}</p>
-            <p className="mt-4">Finished {new Date(entry.finished).toLocaleString()} · Active {formatTime(report.elapsedMs)}</p>
-            <p className="mt-2">{report.directories} folders · {report.detection.hashed} hashed · {formatBytes(report.detection.bytesHashed)} read · {report.skipped} skipped · {report.detection.oversized} oversized</p>
-            {entry.cancelled && <p className="mt-3 text-amber-400">Partial results from a cancelled scan.</p>}
-            <EngineStatistics detection={report.detection} />
-            <DetectionResults detection={report.detection} scanId={entry.id} />
-            <ScanErrors total={report.errors} errors={report.errorDetails} />
-        </div>
-    );
-}
+import Report from "../components/history/Report";
+import { useHistoryPage } from "../hooks/useHistoryPage";
 
 export default function History() {
-    const completedAt = useScanStore((state) => state.completedAt);
     const [search, setSearch] = useState("");
-    const [page, setPage] = useState(0);
-    const [refresh, setRefresh] = useState(0);
-    const [data, setData] = useState<HistoryPage | null>(null);
-    const [error, setError] = useState("");
+    const { page, pages, setPage, data, error, refresh } = useHistoryPage(search);
     const [expanded, setExpanded] = useState<number | null>(null);
-
-    useEffect(() => {
-        let active = true;
-        setError("");
-        setData(null);
-        setExpanded(null);
-        const timer = window.setTimeout(() => {
-            invoke<HistoryPage>("get_scan_history", { search, page }).then((result) => {
-                if (active) setData(result);
-            }).catch((reason) => { if (active) setError(String(reason)); });
-        }, 200);
-        return () => { active = false; window.clearTimeout(timer); };
-    }, [search, page, refresh, completedAt]);
+    useEffect(() => { if (!data) setExpanded(null); }, [data]);
 
     const button = "rounded-lg border border-border bg-panel px-4 py-2 text-sm hover:bg-hover";
 
@@ -90,7 +18,7 @@ export default function History() {
                 <input type="search" aria-label="Search scan type or location" placeholder="Search scan type or folder…"
                     className="min-w-0 flex-1 rounded-lg border border-border bg-panel p-3"
                     value={search} onChange={(event) => { setPage(0); setSearch(event.target.value); }} />
-                <button className={button} onClick={() => setRefresh((n) => n + 1)}>
+                <button className={button} onClick={refresh}>
                     <RefreshCw size={15} className="mr-2 inline" />Refresh
                 </button>
             </div>
@@ -116,11 +44,11 @@ export default function History() {
                     {expanded === entry.id && <Report entry={entry} />}
                 </article>
             ))}
-            {data && data.total > 25 && (
+            {pages > 1 && (
                 <div className="flex items-center justify-between">
                     <button className={button} disabled={!page} onClick={() => setPage(page - 1)}>Previous</button>
-                    <span>Page {page + 1} of {Math.ceil(data.total / 25)}</span>
-                    <button className={button} disabled={(page + 1) * 25 >= data.total} onClick={() => setPage(page + 1)}>Next</button>
+                    <span>Page {page + 1} of {pages}</span>
+                    <button className={button} disabled={page + 1 >= pages} onClick={() => setPage(page + 1)}>Next</button>
                 </div>
             )}
         </div>
