@@ -1,3 +1,4 @@
+import { isScanActive } from "../utils/scanState";
 // src/pages/Dashboard.tsx
 
 import { useEffect, useState } from "react";
@@ -19,7 +20,7 @@ export default function Dashboard() {
     const status = useScanStore((state) => state.status);
     const [count, setCount] = useState("—");
     useEffect(() => {
-        if (status === "scanning" || status === "paused") return;
+        if (isScanActive(status)) return;
         let active = true;
         invoke<unknown[]>("list_quarantine").then(rows => {
             if (active) setCount(rows.length.toLocaleString());

@@ -1,3 +1,5 @@
+import { isScanActive } from "./scanState.ts";
+import type { ScanStatus } from "../types/app";
 export const schedules = [0, 6, 12, 24];
 export function nextCheck(hours: number, last: number | null, retry: number | null) {
     if (!hours || !schedules.includes(hours)) return null;
@@ -8,6 +10,6 @@ export function retryTime(now: number, failures: number) {
     return now + Math.min(24, 2 ** Math.max(1, failures)) * 3600000;
 }
 
-export function canUpdate(status: string, busy: boolean, due: number | null, now: number) {
-    return !busy && !["scanning", "paused"].includes(status) && due !== null && now >= due;
+export function canUpdate(status: ScanStatus, busy: boolean, due: number | null, now: number) {
+    return !busy && !isScanActive(status) && due !== null && now >= due;
 }

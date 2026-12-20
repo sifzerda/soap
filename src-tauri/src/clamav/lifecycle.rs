@@ -30,11 +30,11 @@ struct Manager {
 
 impl Manager {
     fn reap(&mut self) -> io::Result<()> {
-        if let Some(child) = self.child.as_mut() {
-            if child.try_wait()?.is_some() {
-                self.child = None;
-                self.touched = None;
-            }
+        if let Some(child) = self.child.as_mut()
+            && child.try_wait()?.is_some()
+        {
+            self.child = None;
+            self.touched = None;
         }
         Ok(())
     }
@@ -98,10 +98,8 @@ pub fn start_idle_timer() {
                 if engine.exiting {
                     break;
                 }
-                if engine.expired(IDLE_SECONDS.load(Ordering::Acquire)) {
-                    if engine.stop().is_err() {
-                        tracing::warn!(name: "idle_shutdown_failed", target: "soap", "");
-                    }
+                if engine.expired(IDLE_SECONDS.load(Ordering::Acquire)) && engine.stop().is_err() {
+                    tracing::warn!(name: "idle_shutdown_failed", target: "soap", "");
                 }
             }
         }

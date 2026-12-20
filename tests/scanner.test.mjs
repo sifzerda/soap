@@ -1,3 +1,4 @@
+import { isScanActive, scanOrigin } from "../src/utils/scanState.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { classify, engines, evidence, prepareFindings, filterFindings } from "../src/utils/classify.ts";
@@ -162,4 +163,15 @@ test("search matches individual fields without combining adjacent text", () => {
     }
     assert.equal(filterFindings(records, "sample résumé", "", "").length, 0);
     assert.equal(filterFindings(records, "", "", "ClamAV").length, 0);
+});
+
+test("paused and running scans both prevent overlapping work", () => {
+    for (const status of ["scanning", "paused"]) assert.ok(isScanActive(status));
+    for (const status of ["idle", "failed", "cancelled", "completed"]) assert.equal(isScanActive(status), false);
+});
+
+test("scan requests have one origin even for an empty scheduled path", () => {
+    assert.equal(scanOrigin(), "manual");
+    assert.equal(scanOrigin({ path: "" }), "scheduled");
+    assert.equal(scanOrigin({ path: "C:\\Demo", explorer: true }), "explorer");
 });

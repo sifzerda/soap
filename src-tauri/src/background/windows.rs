@@ -130,14 +130,15 @@ pub fn window_event(window: &tauri::Window, event: &WindowEvent) {
             }
             _ => {}
         },
-        WindowEvent::Resized(_) if FLAGS.load(Ordering::Acquire) & MIN != 0 => {
-            if policy::minimise(
-                app.tray_by_id(TRAY).is_some(),
-                true,
-                window.is_minimized().unwrap_or(false),
-            ) {
-                let _ = window.hide();
-            }
+        WindowEvent::Resized(_)
+            if FLAGS.load(Ordering::Acquire) & MIN != 0
+                && policy::minimise(
+                    app.tray_by_id(TRAY).is_some(),
+                    true,
+                    window.is_minimized().unwrap_or(false),
+                ) =>
+        {
+            let _ = window.hide();
         }
         _ => {}
     }

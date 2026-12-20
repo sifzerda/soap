@@ -14,12 +14,12 @@ export interface Entry {
     testCount: number;
 }
 
-export interface HistoryPage {
+interface HistoryPage {
     entries: Entry[];
     total: number;
 }
 
-export const PAGE_SIZE = 25;
+const PAGE_SIZE = 25;
 
 export function useHistoryPage(search = "") {
     const completed = useScanStore(state => state.completedAt);
@@ -40,5 +40,6 @@ export function useHistoryPage(search = "") {
         return () => { active = false; window.clearTimeout(timer); };
     }, [page, search, revision, completed]);
 
-    return { page, setPage, data, error, completed, refresh: () => setRevision(n => n + 1) };
+    const pages = Math.ceil((data?.total ?? 0) / PAGE_SIZE);
+    return { page, pages, setPage, data, error, completed, refresh: () => setRevision(n => n + 1) };
 }

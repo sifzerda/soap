@@ -62,11 +62,11 @@ fn record_error(progress: &mut ScanProgress, path: &Path, error: io::Error) {
 
 fn throttle(mode: &PerformanceMode, processed: u64) {
     match mode {
-        PerformanceMode::Low if processed % 100 == 0 => {
+        PerformanceMode::Low if processed.is_multiple_of(100) => {
             thread::sleep(Duration::from_millis(10));
         }
 
-        PerformanceMode::Balanced if processed % 500 == 0 => {
+        PerformanceMode::Balanced if processed.is_multiple_of(500) => {
             thread::sleep(Duration::from_millis(2));
         }
 

@@ -1,3 +1,4 @@
+import { isScanActive, scanOrigin } from "../utils/scanState";
 import useYaraStore from "./useYaraStore";
 import useEngine from "./useEngine";
 import useClamAVStore from "./useClamAVStore";
@@ -93,7 +94,7 @@ const useScanStore = create<ScanState>((set, get) => {
             const { performance, maxFileSizeMb, enableClamAV } = useSettingsStore.getState();
             const yara = useYaraStore.getState();
 
-            if (status === "scanning" || status === "paused") return;
+            if (isScanActive(status)) return;
 
             if (type === "custom" && !customPath) {
                 set({ error: "Select a folder before starting the scan." });
@@ -123,7 +124,7 @@ const useScanStore = create<ScanState>((set, get) => {
 
                 const { status } = get();
 
-                if (status === "scanning" || status === "paused") {
+                if (isScanActive(status)) {
                     set({ progress });
                 }
             };
@@ -132,15 +133,16 @@ const useScanStore = create<ScanState>((set, get) => {
 
             try {
                 const result = await invoke<ScanResult>("start_scan", {
-                    scanType: type,
-                    scheduled: !!schedule && !schedule.explorer,
-                    explorer: !!schedule?.explorer,
-                    customPath: type === "custom" ? customPath : null,
-                    performance,
-                    maxFileSizeMb,
-                    enableClamav: enableClamAV,
-                    autoStart: useEngine.getState().mode !== "manual",
-                    yaraSource: yara.enabled ? (yara.custom ? yara.source : "") : null,
+                    options: {
+                        scanType: type,
+                        origin: scanOrigin(schedule),
+                        customPath: type === "custom" ? customPath : null,
+                        performance,
+                        maxFileSizeMb,
+                        enableClamav: enableClamAV,
+                        autoStart: useEngine.getState().mode !== "manual",
+                        yaraSource: yara.enabled ? (yara.custom ? yara.source : "") : null,
+                    },
                     onProgress: channel,
                 });
 
@@ -177,7 +179,7 @@ const useScanStore = create<ScanState>((set, get) => {
         cancelScan: async () => {
             const { status, cancelling } = get();
 
-            if (!["scanning", "paused"].includes(status) || cancelling) return;
+            if (!isScanActive(status) || cancelling) return;
 
             const id = scanId;
 
@@ -204,7 +206,7 @@ const useScanStore = create<ScanState>((set, get) => {
         resetScan: () => {
             const { status } = get();
 
-            if (status === "scanning" || status === "paused") return;
+            if (isScanActive(status)) return;
 
             scanId++;
 

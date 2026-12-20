@@ -1,3 +1,4 @@
+import { isScanActive } from "../utils/scanState";
 import { create } from "zustand";
 import useScanStore from "./useScanStore";
 import useEngine from "./useEngine";
@@ -66,7 +67,7 @@ async function tick() {
             const data = read();
             const scan = useScanStore.getState();
             const defs = useDefinitions.getState();
-            const busy = ["scanning", "paused"].includes(scan.status) || !!useEngine.getState().action || !!defs.phase || defs.checking;
+            const busy = isScanActive(scan.status) || !!useEngine.getState().action || !!defs.phase || defs.checking;
             const now = Date.now();
             const due = dueRun(data.rows, now, busy);
             let changed = false;

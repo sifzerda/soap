@@ -1,10 +1,11 @@
+import { isScanActive } from "../utils/scanState";
 import { useState } from "react";
 import useScanStore from "../store/useScanStore";
 import useAppStore from "../store/useAppStore";
 import DetectionResults from "../components/scanner/DetectionResults";
 import EngineStatistics from "../components/scanner/EngineStatistics";
 import Report from "../components/history/Report";
-import { PAGE_SIZE, useHistoryPage } from "../hooks/useHistoryPage";
+import { useHistoryPage } from "../hooks/useHistoryPage";
 
 const button = "rounded-lg border border-border bg-panel px-3 py-2 text-sm hover:bg-hover";
 
@@ -14,7 +15,7 @@ function CurrentScan() {
     const open = useAppStore((s) => s.setActivePage);
 
     if (!summary) {
-        const busy = status === "scanning" || status === "paused";
+        const busy = isScanActive(status);
         return (
             <div className="p-6 text-center">
                 <p className="mb-4 text-sm text-muted">{busy ? "Detailed findings appear when the scan ends." : "No report is available for this session. Select a saved scan or start a new one."}</p>
@@ -35,7 +36,7 @@ function CurrentScan() {
 
 export default function Detections() {
     const status = useScanStore((s) => s.status);
-    const { page, setPage, data, completed, error, refresh } = useHistoryPage();
+    const { page, pages, setPage, data, completed, error, refresh } = useHistoryPage();
     const [selected, setSelected] = useState<number | null>(null);
 
     const entries = data?.entries ?? [];
@@ -57,11 +58,11 @@ export default function Detections() {
                 </select>
                 <button className={button} onClick={refresh}>Refresh</button>
             </div>
-            {data && data.total > PAGE_SIZE && (
+            {pages > 1 && (
                 <div className="flex items-center justify-between">
                     <button className={button} disabled={page === 0} onClick={() => { setSelected(null); setPage(page - 1); }}>Newer scans</button>
-                    <span className="text-xs text-muted">Page {page + 1} of {Math.ceil(data.total / PAGE_SIZE)}</span>
-                    <button className={button} disabled={(page + 1) * PAGE_SIZE >= data.total} onClick={() => { setSelected(null); setPage(page + 1); }}>Older scans</button>
+                    <span className="text-xs text-muted">Page {page + 1} of {pages}</span>
+                    <button className={button} disabled={page + 1 >= pages} onClick={() => { setSelected(null); setPage(page + 1); }}>Older scans</button>
                 </div>
             )}
             {error && <p role="alert" className="text-amber-400">History unavailable. {error}</p>}

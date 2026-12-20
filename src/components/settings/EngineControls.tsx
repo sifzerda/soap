@@ -1,3 +1,4 @@
+import { isScanActive } from "../../utils/scanState";
 import { Play, Square, LoaderCircle } from "lucide-react";
 import useEngine from "../../store/useEngine";
 import useScanStore from "../../store/useScanStore";
@@ -7,7 +8,7 @@ import useDefinitions from "../../store/useDefinitions";
 export default function EngineControls() {
     const { mode, idle, action, error, control, setMode, setIdle } = useEngine();
     const status = useClamAVStore((s) => s.status);
-    const scanning = useScanStore((s) => s.status === "scanning" || s.status === "paused");
+    const scanning = useScanStore((s) => isScanActive(s.status));
     const updating = useDefinitions((s) => Boolean(s.phase));
     const owned = !!status?.managedPid;
     const external = !owned && !!status?.running;

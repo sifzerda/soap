@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { RefreshCw, Search } from "lucide-react";
 import Report from "../components/history/Report";
-import { PAGE_SIZE, useHistoryPage } from "../hooks/useHistoryPage";
+import { useHistoryPage } from "../hooks/useHistoryPage";
 
 export default function History() {
     const [search, setSearch] = useState("");
-    const { page, setPage, data, error, refresh } = useHistoryPage(search);
+    const { page, pages, setPage, data, error, refresh } = useHistoryPage(search);
     const [expanded, setExpanded] = useState<number | null>(null);
     useEffect(() => { if (!data) setExpanded(null); }, [data]);
 
@@ -44,11 +44,11 @@ export default function History() {
                     {expanded === entry.id && <Report entry={entry} />}
                 </article>
             ))}
-            {data && data.total > PAGE_SIZE && (
+            {pages > 1 && (
                 <div className="flex items-center justify-between">
                     <button className={button} disabled={!page} onClick={() => setPage(page - 1)}>Previous</button>
-                    <span>Page {page + 1} of {Math.ceil(data.total / PAGE_SIZE)}</span>
-                    <button className={button} disabled={(page + 1) * PAGE_SIZE >= data.total} onClick={() => setPage(page + 1)}>Next</button>
+                    <span>Page {page + 1} of {pages}</span>
+                    <button className={button} disabled={page + 1 >= pages} onClick={() => setPage(page + 1)}>Next</button>
                 </div>
             )}
         </div>

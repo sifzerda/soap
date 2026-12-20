@@ -10,7 +10,7 @@ use std::sync::{
 
 use tauri::{AppHandle, State, ipc::Channel};
 
-use models::{PerformanceMode, ScanProgress, ScanResult, ScanType};
+use models::{ScanOptions, ScanOrigin, ScanProgress, ScanResult, ScanType};
 
 use crate::database::history::{save_scan, timestamp};
 
@@ -39,15 +39,7 @@ impl Drop for ScanGuard {
 #[tauri::command]
 pub async fn start_scan(
     app: AppHandle,
-    scan_type: ScanType,
-    scheduled: Option<bool>,
-    explorer: Option<bool>,
-    custom_path: Option<String>,
-    performance: PerformanceMode,
-    max_file_size_mb: u64,
-    enable_clamav: bool,
-    auto_start: Option<bool>,
-    yara_source: Option<String>,
+    options: ScanOptions,
     on_progress: Channel<ScanProgress>,
     state: State<'_, ScannerState>,
 ) -> AppResult<ScanResult> {
@@ -64,15 +56,15 @@ pub async fn start_scan(
         let _activity = crate::clamav::lifecycle::Activity;
         let started = timestamp();
 
+        let ScanOptions { scan_type, origin, custom_path, performance, max_file_size_mb, enable_clamav, auto_start, yara_source } = options;
         let kind = match &scan_type {
             ScanType::Quick => "quick",
             ScanType::Full => "full",
             ScanType::Custom => "custom",
         };
 
-        let from_explorer = explorer.unwrap_or(false);
-        let targets = if from_explorer {
-            if kind != "custom" || scheduled.unwrap_or(false) {
+        let targets = if origin == ScanOrigin::Explorer {
+            if !matches!(scan_type, ScanType::Custom) {
                 return Err(AppError::Invalid("Invalid Explorer request."));
             }
             vec![
@@ -86,7 +78,7 @@ pub async fn start_scan(
         };
 
         tracing::info!(name: "scan_started", target: "soap", clamav=enable_clamav, yara=yara_source.is_some());
-        let startup_error = if enable_clamav && auto_start.unwrap_or(false) {
+        let startup_error = if enable_clamav && auto_start {
             crate::clamav::lifecycle::ensure(|| guard.0.load(Ordering::Acquire) == CANCELLED).err()
         } else {
             None
@@ -107,12 +99,10 @@ pub async fn start_scan(
         }
         let finished = timestamp();
 
-        let label = if from_explorer {
-            "Explorer".to_owned()
-        } else if scheduled.unwrap_or(false) {
-            format!("scheduled {kind}")
-        } else {
-            kind.to_owned()
+        let label = match origin {
+            ScanOrigin::Explorer => "Explorer".to_owned(),
+            ScanOrigin::Scheduled => format!("scheduled {kind}"),
+            ScanOrigin::Manual => kind.to_owned(),
         };
         let history_error = save_scan(&app, &label, started, finished, &targets, &progress)
             .err()
