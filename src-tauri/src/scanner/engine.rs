@@ -155,6 +155,7 @@ pub fn scan(
     let mut pending = targets;
     let mut processed = 0_u64;
     let workers = match performance {
+        _ if pending.len() == 1 && pending[0].is_file() => 1,
         PerformanceMode::Low => 1,
         PerformanceMode::Balanced => 2,
         PerformanceMode::High => 4,
@@ -275,21 +276,7 @@ pub fn scan(
                         let stats = &mut progress.detection;
                         let errors = stats.clamav.errors;
                         let scans = stats.clamav.scanned;
-                        let prior = (
-                            stats.detections.len(),
-                            stats.malware_count,
-                            stats.test_count,
-                        );
-                        let saved_hash = match &yara {
-                            crate::detection::yara::Verdict::Checked(names)
-                                if !names.is_empty() =>
-                            {
-                                hash.clone()
-                            }
-                            _ => String::new(),
-                        };
-                        inspect_file(&path, hash, bytes, clamav, stats);
-                        crate::detection::yara::merge(&path, saved_hash, bytes, yara, prior, stats);
+                        inspect_file(&path, hash, bytes, clamav, yara, stats);
                         if stats.clamav.errors > errors {
                             streak += 1;
                             if streak >= 3 && enabled.swap(false, Ordering::AcqRel) {

@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { useState } from "react";
 import useScanStore from "../store/useScanStore";
 import useAppStore from "../store/useAppStore";
 import DetectionResults from "../components/scanner/DetectionResults";
 import EngineStatistics from "../components/scanner/EngineStatistics";
-import { Report, type HistoryPage } from "./History";
+import Report from "../components/history/Report";
+import { PAGE_SIZE, useHistoryPage } from "../hooks/useHistoryPage";
 
 const button = "rounded-lg border border-border bg-panel px-3 py-2 text-sm hover:bg-hover";
 
@@ -35,49 +35,33 @@ function CurrentScan() {
 
 export default function Detections() {
     const status = useScanStore((s) => s.status);
-    const completed = useScanStore((s) => s.completedAt);
-    const [page, setPage] = useState(0);
+    const { page, setPage, data, completed, error, refresh } = useHistoryPage();
     const [selected, setSelected] = useState<number | null>(null);
-    const [data, setData] = useState<HistoryPage | null>(null);
-    const [error, setError] = useState("");
-    const [refresh, setRefresh] = useState(0);
 
-    useEffect(() => {
-        let active = true;
-        setError("");
-        setData(null);
-        invoke<HistoryPage>("get_scan_history", { page, search: "" }).then((result) => {
-            if (!active) return;
-            setData(result);
-            setSelected((previous) => {
-                if (previous === 0 || result.entries.some((entry) => entry.id === previous)) return previous;
-                if (previous === null && completed && !page) return 0;
-                return result.entries.find((entry) => entry.malwareCount + entry.testCount > 0)?.id ?? result.entries[0]?.id ?? 0;
-            });
-        }).catch((reason) => { if (active) setError(String(reason)); });
-        return () => { active = false; };
-    }, [page, completed, refresh]);
+    const entries = data?.entries ?? [];
+    const current = selected === 0 || (selected === null && completed && page === 0);
+    const entry = current ? undefined : entries.find(item => item.id === selected)
+        ?? entries.find(item => item.malwareCount + item.testCount > 0) ?? entries[0];
 
-    const entry = data?.entries.find((item) => item.id === selected);
     return (
         <div className="space-y-4">
             <div className="flex flex-wrap items-center gap-2">
                 <select aria-label="Select scan" className="min-w-0 flex-1 rounded-lg border border-border bg-panel p-3 text-sm"
                     value={entry?.id ?? 0} onChange={(event) => setSelected(Number(event.target.value))}>
                     <option value={0}>Current session · {status}</option>
-                    {data?.entries.map((row) => (
+                    {entries.map((row) => (
                         <option key={row.id} value={row.id}>
                             #{row.id} · {row.kind} · {new Date(row.started).toLocaleString()} · {row.malwareCount + row.testCount} matches {row.cancelled ? "· partial" : ""}
                         </option>
                     ))}
                 </select>
-                <button className={button} onClick={() => setRefresh(refresh + 1)}>Refresh</button>
+                <button className={button} onClick={refresh}>Refresh</button>
             </div>
-            {data && data.total > 25 && (
+            {data && data.total > PAGE_SIZE && (
                 <div className="flex items-center justify-between">
                     <button className={button} disabled={page === 0} onClick={() => { setSelected(null); setPage(page - 1); }}>Newer scans</button>
-                    <span className="text-xs text-muted">Page {page + 1} of {Math.ceil(data.total / 25)}</span>
-                    <button className={button} disabled={(page + 1) * 25 >= data.total} onClick={() => { setSelected(null); setPage(page + 1); }}>Older scans</button>
+                    <span className="text-xs text-muted">Page {page + 1} of {Math.ceil(data.total / PAGE_SIZE)}</span>
+                    <button className={button} disabled={(page + 1) * PAGE_SIZE >= data.total} onClick={() => { setSelected(null); setPage(page + 1); }}>Older scans</button>
                 </div>
             )}
             {error && <p role="alert" className="text-amber-400">History unavailable. {error}</p>}

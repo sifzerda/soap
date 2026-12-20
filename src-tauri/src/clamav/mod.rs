@@ -13,7 +13,7 @@ use models::ClamAVStatus;
 #[tauri::command]
 pub async fn get_clamav_status() -> Result<ClamAVStatus, String> {
     tauri::async_runtime::spawn_blocking(|| {
-        let installed = Path::new(r"C:\Program Files\ClamAV\clamd.exe").is_file();
+        let installed = Path::new(lifecycle::EXE).is_file();
 
         let (managed_pid, starting) = lifecycle::snapshot();
         let mut status = ClamAVStatus {

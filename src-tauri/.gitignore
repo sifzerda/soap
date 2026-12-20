@@ -32,7 +32,7 @@ logs/
 *.sqlite3
 
 # Antivirus data
-quarantine/
+/quarantine/
 samples/
 definitions/
 signatures/

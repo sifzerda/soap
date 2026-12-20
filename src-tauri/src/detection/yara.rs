@@ -1,7 +1,6 @@
-use super::models::{Detection, DetectionCategory, DetectionStats};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
-use std::{path::Path, time::Duration};
+use std::time::Duration;
 use yara_x::{Compiler, Rules, Scanner};
 
 pub const LIMIT: usize = 8 * 1024 * 1024;
@@ -111,60 +110,24 @@ impl<'a> Worker<'a> {
     }
 }
 
-pub fn merge(
-    path: &Path,
-    hash: String,
-    bytes: u64,
-    verdict: Verdict,
-    prior: (usize, u64, u64),
-    stats: &mut DetectionStats,
-) {
-    let names = match verdict {
-        Verdict::Disabled => return,
-        Verdict::Excluded => {
-            stats.yara.excluded += 1;
-            return;
+impl Stats {
+    pub(super) fn record(&mut self, verdict: Verdict) -> Vec<String> {
+        match verdict {
+            Verdict::Disabled => {}
+            Verdict::Excluded => self.excluded += 1,
+            Verdict::Failed(error) => {
+                self.errors += 1;
+                self.last_error = Some(error);
+            }
+            Verdict::Checked(names) => {
+                self.scanned += 1;
+                if !names.is_empty() {
+                    self.matched_files += 1;
+                }
+                return names;
+            }
         }
-        Verdict::Failed(e) => {
-            stats.yara.errors += 1;
-            stats.yara.last_error = Some(e);
-            return;
-        }
-        Verdict::Checked(names) => {
-            stats.yara.scanned += 1;
-            names
-        }
-    };
-    if names.is_empty() {
-        return;
-    }
-    stats.yara.matched_files += 1;
-    let (index, non_test, tests) = prior;
-    let name = names.join(", ");
-    if stats.malware_count != non_test || stats.test_count != tests {
-        if let Some(existing) = stats.detections.get_mut(index) {
-            existing.source.push_str(" + YARA-X");
-            existing.name.push_str(" / ");
-            existing.name.push_str(&name);
-        }
-        return;
-    }
-    let category = if stats.yara.demo {
-        stats.test_count += 1;
-        DetectionCategory::Test
-    } else {
-        stats.malware_count += 1;
-        DetectionCategory::Malware
-    };
-    if index < super::MAX_DETECTION_DETAILS {
-        stats.detections.push(Detection {
-            name,
-            category,
-            hash,
-            path: path.to_string_lossy().into_owned(),
-            size: bytes,
-            source: "YARA-X".into(),
-        });
+        Vec::new()
     }
 }
 
@@ -192,29 +155,5 @@ mod tests {
         assert!(compile("not a rule").is_err());
         assert!(compile("include \"other.yar\"").is_err());
         assert!(compile(&"a".repeat(65537)).is_err());
-    }
-    #[test]
-    fn merges_without_counting_twice() {
-        let mut stats = DetectionStats::default();
-        let hash = super::super::signatures::SIGNATURES[0].hash.to_string();
-        super::super::inspect_hash(Path::new("fixture"), hash.clone(), 68, &mut stats);
-        merge(
-            Path::new("fixture"),
-            hash,
-            68,
-            Verdict::Checked(vec!["Sample".into()]),
-            (0, 0, 0),
-            &mut stats,
-        );
-        assert_eq!(
-            (
-                stats.detections.len(),
-                stats.test_count,
-                stats.malware_count,
-                stats.yara.matched_files
-            ),
-            (1, 1, 0, 1)
-        );
-        assert!(stats.detections[0].source.ends_with("YARA-X"));
     }
 }

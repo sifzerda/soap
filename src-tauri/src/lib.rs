@@ -52,7 +52,6 @@ pub fn run() {
     #[cfg(windows)]
     let builder = builder.on_window_event(background::window_event);
     builder
-        .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .manage(ScannerState::default())
         .invoke_handler(tauri::generate_handler![
@@ -83,7 +82,7 @@ pub fn run() {
             if let Err(e) = background::setup(_app.handle()) {
                 eprintln!("Tray setup failed: {e}");
             }
-            clamav::lifecycle::monitor();
+            clamav::lifecycle::start_idle_timer();
             Ok(())
         })
         .build(tauri::generate_context!())

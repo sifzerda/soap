@@ -77,15 +77,16 @@ pub async fn get_scan_history(
         let search = search.trim();
         let offset = i64::from(page) * 25;
 
-        let total: i64 = transaction.query_row(
-            "
-            SELECT COUNT(*)
-            FROM scans
-            WHERE instr(lower(kind || ' ' || roots), lower(?1)) > 0
-            ",
-            params![search],
-            |row| row.get(0),
-        ).map_err(|error| error.to_string())?;
+        // An unfiltered count lets SQLite use its fast count operation.
+        let total: i64 = if search.is_empty() {
+            transaction.query_row("SELECT COUNT(*) FROM scans", [], |row| row.get(0))
+        } else {
+            transaction.query_row(
+                "SELECT COUNT(*) FROM scans WHERE instr(lower(kind || ' ' || roots), lower(?1)) > 0",
+                [search],
+                |row| row.get(0),
+            )
+        }.map_err(|error| error.to_string())?;
 
         let entries = {
             let mut statement = transaction.prepare(
@@ -101,7 +102,7 @@ pub async fn get_scan_history(
                     json_extract(report, '$.detection.malwareCount'),
                     json_extract(report, '$.detection.testCount')
                 FROM scans
-                WHERE instr(lower(kind || ' ' || roots), lower(?1)) > 0
+                WHERE ?1 = '' OR instr(lower(kind || ' ' || roots), lower(?1)) > 0
                 ORDER BY id DESC
                 LIMIT 25 OFFSET ?2
                 "

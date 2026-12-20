@@ -41,217 +41,190 @@ let scanId = 0;
 
 /* -------------------- SCANNER STORE -------------------- */
 
-const useScanStore = create<ScanState>((set, get) => ({
-    status: "idle",
-    progress: INITIAL_PROGRESS,
-    customPath: "",
-    error: null,
-    cancelling: false,
-    controlling: false,
-    activeScan: null, explorerPath: null,
-    startedAt: null,
-    completedAt: null,
+const useScanStore = create<ScanState>((set, get) => {
+    async function setPaused(paused: boolean) {
+        const { status, controlling, cancelling } = get();
+        const expected = paused ? "scanning" : "paused";
+        if (status !== expected || controlling || cancelling) return;
 
-    /* -------------------- SELECT FOLDER -------------------- */
-
-    chooseFolder: async () => {
+        const id = scanId;
+        set({ controlling: true });
         try {
-            const selected = await open({
-                directory: true,
-                multiple: false,
-                title: "Select a folder to scan",
-            });
-
-            if (selected) {
-                set({ customPath: selected, error: null });
+            const accepted = await invoke<boolean>(paused ? "pause_scan" : "resume_scan");
+            if (accepted && id === scanId && get().status === expected) {
+                set({ status: paused ? "paused" : "scanning" });
             }
         } catch (error) {
-            set({ error: String(error) });
+            if (id === scanId) set({ error: String(error) });
+        } finally {
+            if (id === scanId) set({ controlling: false });
         }
-    },
+    }
 
-    /* -------------------- START SCAN -------------------- */
+    return {
+        ...idleState(),
+        customPath: "",
+        pauseScan: () => setPaused(true),
+        resumeScan: () => setPaused(false),
 
-    startScan: async (type, schedule) => {
-        const { status } = get();
-        const customPath = schedule ? schedule.path : get().customPath;
-        const { performance, maxFileSizeMb, enableClamAV } = useSettingsStore.getState();
-        const yara = useYaraStore.getState();
+        /* -------------------- SELECT FOLDER -------------------- */
 
-        if (status === "scanning" || status === "paused") return;
+        chooseFolder: async () => {
+            try {
+                const selected = await open({
+                    directory: true,
+                    multiple: false,
+                    title: "Select a folder to scan",
+                });
 
-        if (type === "custom" && !customPath) {
-            set({ error: "Select a folder before starting the scan." });
-            return;
-        }
+                if (selected) {
+                    set({ customPath: selected, error: null });
+                }
+            } catch (error) {
+                set({ error: String(error) });
+            }
+        },
 
-        const id = ++scanId;
+        /* -------------------- START SCAN -------------------- */
 
-        set({
-            status: "scanning",
-            progress: { ...INITIAL_PROGRESS },
-            activeScan: type,
-            explorerPath: schedule?.explorer ? customPath : null,
-            cancelling: false,
-            controlling: false,
-            startedAt: Date.now(),
-            completedAt: null,
-            error: null,
-        });
-
-        /* -------------------- LIVE PROGRESS -------------------- */
-
-        const channel = new Channel<ScanProgress>();
-
-        channel.onmessage = (progress) => {
-            if (id !== scanId) return;
-
+        startScan: async (type, schedule) => {
             const { status } = get();
+            const customPath = schedule ? schedule.path : get().customPath;
+            const { performance, maxFileSizeMb, enableClamAV } = useSettingsStore.getState();
+            const yara = useYaraStore.getState();
 
-            if (status === "scanning" || status === "paused") {
-                set({ progress });
+            if (status === "scanning" || status === "paused") return;
+
+            if (type === "custom" && !customPath) {
+                set({ error: "Select a folder before starting the scan." });
+                return;
             }
-        };
 
-        /* -------------------- EXECUTE SCAN -------------------- */
-
-        try {
-            const result = await invoke<ScanResult>("start_scan", {
-                scanType: type,
-                scheduled: !!schedule && !schedule.explorer,
-                explorer: !!schedule?.explorer,
-                customPath: type === "custom" ? customPath : null,
-                performance,
-                maxFileSizeMb,
-                enableClamav: enableClamAV,
-                autoStart: useEngine.getState().mode !== "manual",
-                yaraSource: yara.enabled ? (yara.custom ? yara.source : "") : null,
-                onProgress: channel,
-            });
-
-            if (id !== scanId) return;
-
-            void useClamAVStore.getState().refreshStatus();
-            /* -------------------- SCAN COMPLETED -------------------- */
+            const id = ++scanId;
 
             set({
-                progress: result.progress,
-                status: result.progress.cancelled ? "cancelled" : "completed",
+                status: "scanning",
+                progress: { ...INITIAL_PROGRESS },
+                activeScan: type,
+                explorerPath: schedule?.explorer ? customPath : null,
                 cancelling: false,
                 controlling: false,
-                completedAt: Date.now(),
-                error: result.historyError
-                    ? `Scan finished, but history could not be saved. ${result.historyError}`
-                    : null,
+                startedAt: Date.now(),
+                completedAt: null,
+                error: null,
             });
-        } catch (error) {
-            if (id !== scanId) return;
 
-            set({
-                status: "failed",
-                error: String(error),
-                cancelling: false,
-                controlling: false,
-                completedAt: Date.now(),
-            });
-        }
-    },
+            /* -------------------- LIVE PROGRESS -------------------- */
 
-    /* -------------------- PAUSE SCAN -------------------- */
+            const channel = new Channel<ScanProgress>();
 
-    pauseScan: async () => {
-        const { status, controlling, cancelling } = get();
+            channel.onmessage = (progress) => {
+                if (id !== scanId) return;
 
-        if (status !== "scanning" || controlling || cancelling) return;
+                const { status } = get();
 
-        const id = scanId;
+                if (status === "scanning" || status === "paused") {
+                    set({ progress });
+                }
+            };
 
-        set({ controlling: true });
+            /* -------------------- EXECUTE SCAN -------------------- */
 
-        try {
-            const accepted = await invoke<boolean>("pause_scan");
+            try {
+                const result = await invoke<ScanResult>("start_scan", {
+                    scanType: type,
+                    scheduled: !!schedule && !schedule.explorer,
+                    explorer: !!schedule?.explorer,
+                    customPath: type === "custom" ? customPath : null,
+                    performance,
+                    maxFileSizeMb,
+                    enableClamav: enableClamAV,
+                    autoStart: useEngine.getState().mode !== "manual",
+                    yaraSource: yara.enabled ? (yara.custom ? yara.source : "") : null,
+                    onProgress: channel,
+                });
 
-            if (accepted && id === scanId && get().status === "scanning") {
-                set({ status: "paused" });
-            }
-        } catch (error) {
-            if (id === scanId) set({ error: String(error) });
-        } finally {
-            if (id === scanId) set({ controlling: false });
-        }
-    },
+                if (id !== scanId) return;
 
-    /* -------------------- RESUME SCAN -------------------- */
+                void useClamAVStore.getState().refreshStatus();
+                /* -------------------- SCAN COMPLETED -------------------- */
 
-    resumeScan: async () => {
-        const { status, controlling, cancelling } = get();
-
-        if (status !== "paused" || controlling || cancelling) return;
-
-        const id = scanId;
-
-        set({ controlling: true });
-
-        try {
-            const accepted = await invoke<boolean>("resume_scan");
-
-            if (accepted && id === scanId && get().status === "paused") {
-                set({ status: "scanning" });
-            }
-        } catch (error) {
-            if (id === scanId) set({ error: String(error) });
-        } finally {
-            if (id === scanId) set({ controlling: false });
-        }
-    },
-
-    /* -------------------- CANCEL SCAN -------------------- */
-
-    cancelScan: async () => {
-        const { status, cancelling } = get();
-
-        if (!["scanning", "paused"].includes(status) || cancelling) return;
-
-        const id = scanId;
-
-        set({ cancelling: true });
-
-        try {
-            const accepted = await invoke<boolean>("cancel_scan");
-
-            if (!accepted && id === scanId) {
-                set({ cancelling: false });
-            }
-        } catch (error) {
-            if (id === scanId) {
                 set({
+                    progress: result.progress,
+                    status: result.progress.cancelled ? "cancelled" : "completed",
+                    cancelling: false,
+                    controlling: false,
+                    completedAt: Date.now(),
+                    error: result.historyError
+                        ? `Scan finished, but history could not be saved. ${result.historyError}`
+                        : null,
+                });
+            } catch (error) {
+                if (id !== scanId) return;
+
+                set({
+                    status: "failed",
                     error: String(error),
                     cancelling: false,
+                    controlling: false,
+                    completedAt: Date.now(),
                 });
             }
-        }
-    },
+        },
 
-    /* -------------------- RESET SCAN -------------------- */
+        /* -------------------- CANCEL SCAN -------------------- */
 
-    resetScan: () => {
-        const { status } = get();
+        cancelScan: async () => {
+            const { status, cancelling } = get();
 
-        if (status === "scanning" || status === "paused") return;
+            if (!["scanning", "paused"].includes(status) || cancelling) return;
 
-        scanId++;
+            const id = scanId;
 
-        set({
-            status: "idle",
-            progress: { ...INITIAL_PROGRESS },
-            activeScan: null, explorerPath: null,
-            startedAt: null,
-            completedAt: null,
-            error: null,
-            cancelling: false,
-            controlling: false,
-        });
-    },
-}));
+            set({ cancelling: true });
+
+            try {
+                const accepted = await invoke<boolean>("cancel_scan");
+
+                if (!accepted && id === scanId) {
+                    set({ cancelling: false });
+                }
+            } catch (error) {
+                if (id === scanId) {
+                    set({
+                        error: String(error),
+                        cancelling: false,
+                    });
+                }
+            }
+        },
+
+        /* -------------------- RESET SCAN -------------------- */
+
+        resetScan: () => {
+            const { status } = get();
+
+            if (status === "scanning" || status === "paused") return;
+
+            scanId++;
+
+            set(idleState());
+        },
+    };
+});
+
+function idleState() {
+    return {
+        status: "idle" as const,
+        progress: { ...INITIAL_PROGRESS },
+        activeScan: null,
+        explorerPath: null,
+        startedAt: null,
+        completedAt: null,
+        error: null,
+        cancelling: false,
+        controlling: false,
+    };
+}
 
 export default useScanStore;

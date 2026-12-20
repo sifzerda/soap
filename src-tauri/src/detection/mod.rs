@@ -10,29 +10,100 @@ use models::{Detection, DetectionCategory, DetectionStats};
 
 const MAX_DETECTION_DETAILS: usize = 1000;
 
-pub fn inspect_hash(path: &Path, hash: String, size: u64, stats: &mut DetectionStats) {
+use crate::clamav::stream::ClamVerdict;
+use hasher::ClamOutcome;
+
+/// Account for every engine, but record at most one finding per file.
+pub fn inspect_file(
+    path: &Path,
+    hash: String,
+    size: u64,
+    outcome: ClamOutcome,
+    rules: yara::Verdict,
+    stats: &mut DetectionStats,
+) {
     stats.hashed += 1;
     stats.bytes_hashed = stats.bytes_hashed.saturating_add(size);
-
-    let Some(signature) = signatures::lookup(&hash) else {
-        return;
+    let clam = match outcome {
+        ClamOutcome::Disabled => None,
+        ClamOutcome::Excluded => {
+            stats.clamav.excluded += 1;
+            None
+        }
+        ClamOutcome::Error(message) => {
+            stats.clamav.errors += 1;
+            stats.clamav.last_error = Some(message);
+            None
+        }
+        ClamOutcome::Verdict(ClamVerdict::LimitExceeded(message)) => {
+            stats.clamav.limited += 1;
+            stats.clamav.last_error = Some(message);
+            None
+        }
+        ClamOutcome::Verdict(ClamVerdict::NoMatch) => {
+            stats.clamav.scanned += 1;
+            None
+        }
+        ClamOutcome::Verdict(ClamVerdict::Found(name)) => {
+            stats.clamav.scanned += 1;
+            stats.clamav.matches += 1;
+            Some(name)
+        }
     };
 
-    match signature.category {
+    let names = stats.yara.record(rules);
+    let signature = signatures::lookup(&hash);
+    // Preserve the existing precedence: local signature, then ClamAV, then YARA-X.
+    let category = if let Some(sig) = signature {
+        sig.category
+    } else if let Some(label) = &clam {
+        if label.to_ascii_lowercase().contains("eicar") {
+            DetectionCategory::Test
+        } else {
+            DetectionCategory::Malware
+        }
+    } else if names.is_empty() {
+        return;
+    } else if stats.yara.demo {
+        DetectionCategory::Test
+    } else {
+        DetectionCategory::Malware
+    };
+    match category {
         DetectionCategory::Malware => stats.malware_count += 1,
         DetectionCategory::Test => stats.test_count += 1,
     }
-
-    if stats.detections.len() < MAX_DETECTION_DETAILS {
-        stats.detections.push(Detection {
-            name: signature.name.to_string(),
-            category: signature.category,
-            path: path.to_string_lossy().into_owned(),
-            hash,
-            size,
-            source: signature.source.to_string(),
-        });
+    if stats.detections.len() >= MAX_DETECTION_DETAILS {
+        return;
     }
+
+    let mut name = String::new();
+    let mut source = String::new();
+    let mut append = |engine: &str, label: &str| {
+        if !source.is_empty() {
+            source.push_str(" + ");
+            name.push_str(" / ");
+        }
+        source.push_str(engine);
+        name.push_str(label);
+    };
+    if let Some(sig) = signature {
+        append(sig.source, sig.name);
+    }
+    if let Some(label) = clam {
+        append("ClamAV", &label);
+    }
+    if !names.is_empty() {
+        append("YARA-X", &names.join(", "));
+    }
+    stats.detections.push(Detection {
+        category,
+        name,
+        source,
+        path: path.to_string_lossy().into_owned(),
+        hash,
+        size,
+    });
 }
 
 #[cfg(test)]
@@ -75,94 +146,7 @@ mod tests {
             "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
         );
     }
-
-    #[test]
-    fn separates_test_files_from_malware() {
-        let mut stats = DetectionStats::default();
-
-        inspect_hash(
-            Path::new("test.txt"),
-            "275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f".into(),
-            68,
-            &mut stats,
-        );
-
-        assert_eq!(stats.test_count, 1);
-        assert_eq!(stats.malware_count, 0);
-        assert_eq!(stats.hashed, 1);
-    }
 }
-use crate::clamav::stream::ClamVerdict;
-use hasher::ClamOutcome;
-
-pub fn inspect_file(
-    path: &Path,
-    hash: String,
-    size: u64,
-    outcome: ClamOutcome,
-    stats: &mut DetectionStats,
-) {
-    let name = match outcome {
-        ClamOutcome::Disabled => None,
-        ClamOutcome::Excluded => {
-            stats.clamav.excluded += 1;
-            None
-        }
-        ClamOutcome::Error(message) => {
-            stats.clamav.errors += 1;
-            stats.clamav.last_error = Some(message);
-            None
-        }
-        ClamOutcome::Verdict(ClamVerdict::LimitExceeded(message)) => {
-            stats.clamav.limited += 1;
-            stats.clamav.last_error = Some(message);
-            None
-        }
-        ClamOutcome::Verdict(ClamVerdict::NoMatch) => {
-            stats.clamav.scanned += 1;
-            None
-        }
-        ClamOutcome::Verdict(ClamVerdict::Found(name)) => {
-            stats.clamav.scanned += 1;
-            stats.clamav.matches += 1;
-            Some(name)
-        }
-    };
-
-    let Some(name) = name else {
-        return inspect_hash(path, hash, size, stats);
-    };
-
-    let before = stats.detections.len();
-    let known = signatures::lookup(&hash).is_some();
-    inspect_hash(path, hash.clone(), size, stats);
-    if known {
-        if let Some(item) = stats.detections.get_mut(before) {
-            item.source = "Soap SHA-256 + ClamAV".into();
-            item.name = format!("{} / {name}", item.name);
-        }
-        return;
-    }
-
-    let category = if name.to_ascii_lowercase().contains("eicar") {
-        stats.test_count += 1;
-        DetectionCategory::Test
-    } else {
-        stats.malware_count += 1;
-        DetectionCategory::Malware
-    };
-    if before < MAX_DETECTION_DETAILS {
-        stats.detections.push(Detection {
-            category,
-            name,
-            hash,
-            size,
-            source: "ClamAV".into(),
-            path: path.to_string_lossy().into_owned(),
-        });
-    }
-}
-
 #[cfg(test)]
 mod combined_tests {
     use super::*;
@@ -174,6 +158,7 @@ mod combined_tests {
             signatures::SIGNATURES[0].hash.into(),
             68,
             ClamOutcome::Verdict(ClamVerdict::Found("Eicar-Test".into())),
+            yara::Verdict::Disabled,
             &mut stats,
         );
         assert_eq!(
@@ -194,6 +179,7 @@ mod combined_tests {
             signatures::SIGNATURES[1].hash.into(),
             1,
             ClamOutcome::Error("offline".into()),
+            yara::Verdict::Disabled,
             &mut stats,
         );
         assert_eq!(

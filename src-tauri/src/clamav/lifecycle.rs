@@ -89,7 +89,7 @@ impl Drop for Activity {
     }
 }
 
-pub fn monitor() {
+pub fn start_idle_timer() {
     thread::spawn(|| {
         loop {
             thread::sleep(Duration::from_secs(5));

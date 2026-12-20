@@ -93,11 +93,8 @@ foreach ($folder in $folders) {
 
 ```
 
+- React component and Zustand store
 - Rust filesystem scanning engine
 - Tauri's IPC channels to deliver progress updates from Rust to React.
 - SHA-256 file hashing and malware detection using Rust
-- Native Rust YARA-X integration
-
-
-
-
+- ClamAV and YARA-X and Native Rust YARA-X integration
