@@ -1,3 +1,4 @@
+use crate::error::{AppError, AppResult, blocking, maintenance};
 mod engine;
 pub mod models;
 mod targets;
@@ -49,19 +50,17 @@ pub async fn start_scan(
     yara_source: Option<String>,
     on_progress: Channel<ScanProgress>,
     state: State<'_, ScannerState>,
-) -> Result<ScanResult, String> {
+) -> AppResult<ScanResult> {
     let status = Arc::clone(&state.status);
 
     status
         .compare_exchange(IDLE, SCANNING, Ordering::AcqRel, Ordering::Acquire)
-        .map_err(|_| "A scan is already running.".to_string())?;
+        .map_err(|_| AppError::Busy("A scan is already running."))?;
 
     let guard = ScanGuard(status);
 
-    tauri::async_runtime::spawn_blocking(move || {
-        let _lock = crate::MAINTENANCE.try_lock().map_err(|_| {
-            "Engine startup or definition update in progress. Please wait.".to_string()
-        })?;
+    blocking(move || {
+        let _lock = maintenance("Engine startup or definition update in progress. Please wait.")?;
         let _activity = crate::clamav::lifecycle::Activity;
         let started = timestamp();
 
@@ -74,13 +73,16 @@ pub async fn start_scan(
         let from_explorer = explorer.unwrap_or(false);
         let targets = if from_explorer {
             if kind != "custom" || scheduled.unwrap_or(false) {
-                return Err("Invalid Explorer request.".into());
+                return Err(AppError::Invalid("Invalid Explorer request."));
             }
-            vec![crate::explorer::request::target(
-                custom_path.ok_or("Missing Explorer selection.")?,
-            )?]
+            vec![
+                crate::explorer::request::target(
+                    custom_path.ok_or(AppError::Invalid("Missing Explorer selection."))?,
+                )
+                .map_err(AppError::Scanner)?,
+            ]
         } else {
-            targets::get_targets(scan_type, custom_path)?
+            targets::get_targets(scan_type, custom_path).map_err(AppError::Scanner)?
         };
 
         let startup_error = if enable_clamav && auto_start.unwrap_or(false) {
@@ -96,7 +98,8 @@ pub async fn start_scan(
             max_file_size_mb,
             enable_clamav,
             yara_source,
-        )?;
+        )
+        .map_err(AppError::Scanner)?;
 
         if !progress.detection.clamav.available && startup_error.is_some() {
             progress.detection.clamav.last_error = startup_error;
@@ -110,15 +113,16 @@ pub async fn start_scan(
         } else {
             kind.to_owned()
         };
-        let history_error = save_scan(&app, &label, started, finished, &targets, &progress).err();
+        let history_error = save_scan(&app, &label, started, finished, &targets, &progress)
+            .err()
+            .map(|error| error.to_string());
 
-        Ok::<ScanResult, String>(ScanResult {
+        Ok(ScanResult {
             progress,
             history_error,
         })
     })
     .await
-    .map_err(|error| error.to_string())?
 }
 
 /* -------------------- PAUSE SCAN -------------------- */

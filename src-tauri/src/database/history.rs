@@ -1,3 +1,4 @@
+use crate::error::{AppError, AppResult, blocking};
 use rusqlite::params;
 
 use std::{
@@ -32,16 +33,16 @@ pub fn save_scan(
     finished: i64,
     targets: &[PathBuf],
     progress: &ScanProgress,
-) -> Result<(), String> {
+) -> AppResult<()> {
     let connection = connect(app)?;
 
-    let roots = targets.iter()
+    let roots = targets
+        .iter()
         .map(|path| path.to_string_lossy().into_owned())
         .collect::<Vec<_>>()
         .join("\n");
 
-    let report = serde_json::to_string(progress)
-        .map_err(|error| error.to_string())?;
+    let report = serde_json::to_string(progress)?;
 
     connection.execute(
         "
@@ -55,7 +56,7 @@ pub fn save_scan(
         VALUES (?1, ?2, ?3, ?4, ?5)
         ",
         params![kind, started, finished, roots, report],
-    ).map_err(|error| error.to_string())?;
+    )?;
 
     Ok(())
 }
@@ -63,16 +64,11 @@ pub fn save_scan(
 /* -------------------- LOAD HISTORY -------------------- */
 
 #[tauri::command]
-pub async fn get_scan_history(
-    app: AppHandle,
-    search: String,
-    page: u32,
-) -> Result<HistoryPage, String> {
-    tauri::async_runtime::spawn_blocking(move || {
+pub async fn get_scan_history(app: AppHandle, search: String, page: u32) -> AppResult<HistoryPage> {
+    blocking(move || {
         let mut connection = connect(&app)?;
 
-        let transaction = connection.transaction()
-            .map_err(|error| error.to_string())?;
+        let transaction = connection.transaction()?;
 
         let search = search.trim();
         let offset = i64::from(page) * 25;
@@ -86,7 +82,7 @@ pub async fn get_scan_history(
                 [search],
                 |row| row.get(0),
             )
-        }.map_err(|error| error.to_string())?;
+        }?;
 
         let entries = {
             let mut statement = transaction.prepare(
@@ -106,7 +102,7 @@ pub async fn get_scan_history(
                 ORDER BY id DESC
                 LIMIT 25 OFFSET ?2
                 "
-            ).map_err(|error| error.to_string())?;
+            )?;
 
             let rows = statement.query_map(
                 params![search, offset],
@@ -123,37 +119,32 @@ pub async fn get_scan_history(
                         test_count: row.get(8)?,
                     })
                 },
-            ).map_err(|error| error.to_string())?;
+            )?;
 
-            rows.collect::<Result<Vec<_>, _>>()
-                .map_err(|error| error.to_string())?
+            rows.collect::<Result<Vec<_>, _>>()?
         };
 
-        transaction.commit()
-            .map_err(|error| error.to_string())?;
+        transaction.commit()?;
 
         Ok(HistoryPage { entries, total })
     })
     .await
-    .map_err(|error| error.to_string())?
 }
 
 /* -------------------- LOAD INDIVIDUAL REPORT -------------------- */
 
 #[tauri::command]
-pub async fn get_scan_report(
-    app: AppHandle,
-    id: i64,
-) -> Result<String, String> {
-    tauri::async_runtime::spawn_blocking(move || {
+pub async fn get_scan_report(app: AppHandle, id: i64) -> AppResult<String> {
+    blocking(move || {
         let connection = connect(&app)?;
 
-        connection.query_row(
-            "SELECT report FROM scans WHERE id = ?1",
-            params![id],
-            |row| row.get::<_, String>(0),
-        ).map_err(|error| error.to_string())
+        connection
+            .query_row(
+                "SELECT report FROM scans WHERE id = ?1",
+                params![id],
+                |row| row.get::<_, String>(0),
+            )
+            .map_err(AppError::from)
     })
     .await
-    .map_err(|error| error.to_string())?
 }

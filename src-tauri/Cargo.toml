@@ -17,6 +17,7 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+thiserror = "2"
 yara-x = { version = "=1.25.0", default-features = false, features = ["constant-folding", "exact-atoms", "fast-regexp", "generate-proto-code"] }
 tauri = { version = "2", features = [] }
 serde = { version = "1", features = ["derive"] }

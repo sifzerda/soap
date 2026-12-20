@@ -1,7 +1,9 @@
+use crate::error::{AppError, AppResult, blocking, maintenance};
 mod background;
 mod clamav;
 mod database;
 mod detection;
+mod error;
 mod explorer;
 mod quarantine;
 mod scanner;
@@ -17,15 +19,14 @@ use clamav::{
 static MAINTENANCE: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 #[tauri::command]
-async fn validate_yara(source: String) -> Result<detection::yara::Stats, String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        let _guard = MAINTENANCE
-            .try_lock()
-            .map_err(|_| "Finish the scan or update before validating rules.".to_string())?;
-        detection::yara::compile(&source).map(|(_, stats)| stats)
+async fn validate_yara(source: String) -> AppResult<detection::yara::Stats> {
+    blocking(move || {
+        let _guard = maintenance("Finish the scan or update before validating rules.")?;
+        detection::yara::compile(&source)
+            .map(|(_, stats)| stats)
+            .map_err(AppError::Rules)
     })
     .await
-    .map_err(|e| e.to_string())?
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]

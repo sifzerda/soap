@@ -3794,6 +3794,7 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-dialog",
  "tauri-plugin-single-instance",
+ "thiserror 2.0.21",
  "uuid",
  "windows-sys 0.101.0",
  "winreg",
