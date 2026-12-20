@@ -85,6 +85,7 @@ pub async fn start_scan(
             targets::get_targets(scan_type, custom_path).map_err(AppError::Scanner)?
         };
 
+        tracing::info!(name: "scan_started", target: "soap", clamav=enable_clamav, yara=yara_source.is_some());
         let startup_error = if enable_clamav && auto_start.unwrap_or(false) {
             crate::clamav::lifecycle::ensure(|| guard.0.load(Ordering::Acquire) == CANCELLED).err()
         } else {
@@ -117,12 +118,21 @@ pub async fn start_scan(
             .err()
             .map(|error| error.to_string());
 
+        let av = &progress.detection.clamav;
+        tracing::info!(name: "scan_finished", target: "soap",
+            files=progress.files, bytes=progress.total_bytes, elapsed_ms=progress.elapsed_ms,
+            cancelled=progress.cancelled, errors=progress.errors, hashed=progress.detection.hashed,
+            hash_errors=progress.detection.hash_errors, clamav_scanned=av.scanned,
+            clamav_errors=av.errors, history_saved=history_error.is_none());
+        if av.enabled && (!av.available || av.last_error.is_some()) {
+            tracing::warn!(name: "engine_degraded", target: "soap", available=av.available);
+        }
         Ok(ScanResult {
             progress,
             history_error,
         })
     })
-    .await
+    .await.inspect_err(|_| tracing::warn!(name: "scan_failed", target: "soap", ""))
 }
 
 /* -------------------- PAUSE SCAN -------------------- */

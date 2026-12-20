@@ -99,8 +99,8 @@ pub fn start_idle_timer() {
                     break;
                 }
                 if engine.expired(IDLE_SECONDS.load(Ordering::Acquire)) {
-                    if let Err(e) = engine.stop() {
-                        eprintln!("Idle shutdown failed: {e}");
+                    if engine.stop().is_err() {
+                        tracing::warn!(name: "idle_shutdown_failed", target: "soap", "");
                     }
                 }
             }
@@ -111,8 +111,8 @@ pub fn start_idle_timer() {
 pub fn exit() {
     let mut engine = lock();
     engine.exiting = true;
-    if let Err(e) = engine.stop() {
-        eprintln!("ClamAV shutdown failed: {e}");
+    if engine.stop().is_err() {
+        tracing::warn!(name: "engine_shutdown_failed", target: "soap", "");
     }
 }
 
@@ -190,7 +190,9 @@ pub fn ensure(cancelled: impl Fn() -> bool) -> Result<(), String> {
             return Err("Soap is closing.".into());
         }
         if engine.child.is_some() {
-            return Err("The managed engine is unresponsive. Stop and start it in Settings.".into());
+            return Err(
+                "The managed engine is unresponsive. Stop and start it in Settings.".into(),
+            );
         }
         engine.child = Some(spawn()?);
         engine.starting = true;

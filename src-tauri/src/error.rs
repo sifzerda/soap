@@ -37,7 +37,22 @@ impl Serialize for AppError {
 pub async fn blocking<T: Send + 'static>(
     task: impl FnOnce() -> AppResult<T> + Send + 'static,
 ) -> AppResult<T> {
-    tauri::async_runtime::spawn_blocking(task).await?
+    let result = tauri::async_runtime::spawn_blocking(task)
+        .await
+        .map_err(AppError::Runtime)
+        .and_then(std::convert::identity);
+    if let Err(error) = &result {
+        match error {
+            AppError::ClamAv(_) => {
+                tracing::warn!(name: "engine_command_failed", target: "soap", "")
+            }
+            AppError::Database(_) => tracing::warn!(name: "database_failed", target: "soap", ""),
+            AppError::Runtime(_) => tracing::warn!(name: "runtime_failed", target: "soap", ""),
+            AppError::Io(_) => tracing::warn!(name: "io_failed", target: "soap", ""),
+            _ => {}
+        }
+    }
+    result
 }
 
 pub fn maintenance(message: &'static str) -> AppResult<std::sync::MutexGuard<'static, ()>> {

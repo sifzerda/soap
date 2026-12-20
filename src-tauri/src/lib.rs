@@ -3,6 +3,7 @@ mod background;
 mod clamav;
 mod database;
 mod detection;
+mod diagnostics;
 mod error;
 mod explorer;
 mod quarantine;
@@ -79,9 +80,13 @@ pub fn run() {
             update_definitions,
         ])
         .setup(|_app| {
+            use tauri::Manager;
+            if let Ok(dir) = _app.path().app_log_dir() {
+                diagnostics::init(dir);
+            }
             #[cfg(windows)]
-            if let Err(e) = background::setup(_app.handle()) {
-                eprintln!("Tray setup failed: {e}");
+            if background::setup(_app.handle()).is_err() {
+                tracing::warn!(name: "tray_setup_failed", target: "soap", "");
             }
             clamav::lifecycle::start_idle_timer();
             Ok(())
