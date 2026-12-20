@@ -9,6 +9,11 @@ import ScanCard from "../components/dashboard/ScanCard";
 import useAppStore from "../store/useAppStore";
 import useScanStore from "../store/useScanStore";
 
+function HashedFiles() {
+    const hashed = useScanStore((state) => state.status === "idle" ? null : state.progress.detection.hashed);
+    return <StatCard icon={Files} label="Files hashed" value={hashed?.toLocaleString() ?? "—"} />;
+}
+
 export default function Dashboard() {
     const selectScan = useAppStore((state) => state.selectScan);
     const status = useScanStore((state) => state.status);
@@ -22,7 +27,6 @@ export default function Dashboard() {
         return () => { active = false; };
     }, [status]);
     const malwareCount = useScanStore((state) => state.progress.detection.malwareCount);
-    const hashed = useScanStore((state) => state.progress.detection.hashed);
 
     return (
         <div className="space-y-7">
@@ -55,7 +59,7 @@ export default function Dashboard() {
             </Panel>
 
             <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-                <StatCard icon={Files} label="Files hashed" value={status === "idle" ? "—" : hashed.toLocaleString()} />
+                <HashedFiles />
                 <StatCard icon={Bug} label="Non-test matches" value={status === "idle" ? "—" : malwareCount.toLocaleString()} color="text-red-400" />
                 <StatCard icon={Archive} label="Quarantined" value={count} color="text-amber-400" />
                 <StatCard icon={Clock} label="Scan status" value={status} color="text-violet-400" />

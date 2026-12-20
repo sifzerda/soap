@@ -10,10 +10,10 @@ const button = "rounded-lg border border-border bg-panel px-3 py-2 text-sm hover
 
 function CurrentScan() {
     const status = useScanStore((s) => s.status);
-    const summary = useScanStore((s) => s.progress);
+    const summary = useScanStore((s) => s.status === "completed" || s.status === "cancelled" ? s.progress : null);
     const open = useAppStore((s) => s.setActivePage);
 
-    if (status !== "completed" && status !== "cancelled") {
+    if (!summary) {
         const busy = status === "scanning" || status === "paused";
         return (
             <div className="p-6 text-center">

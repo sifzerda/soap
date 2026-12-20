@@ -2,7 +2,7 @@ import { MoveAction } from "../MoveAction";
 import { useMemo, useState } from "react";
 import { ChevronDown, Search } from "lucide-react";
 import type { DetectionStats } from "../../types/scanner";
-import { classify, engines, evidence } from "../../utils/classify";
+import { prepareFindings, filterFindings } from "../../utils/classify";
 import { formatBytes } from "../../utils/formatBytes";
 
 const field = "rounded-lg border border-border bg-background p-2.5 text-sm";
@@ -13,17 +13,9 @@ export default function DetectionResults({ detection, scanId }: { detection: Det
     const [kind, setKind] = useState("");
     const [engine, setEngine] = useState("");
     const [limit, setLimit] = useState(25);
-    const records = useMemo(() => detection.detections.map((item, index) => ({
-        item, index, group: classify(item), sources: engines(item.source),
-    })), [detection.detections]);
-
+    const { records, groups } = useMemo(() => prepareFindings(detection.detections), [detection.detections]);
+    const results = useMemo(() => filterFindings(records, query, kind, engine), [records, query, kind, engine]);
     const total = detection.malwareCount + detection.testCount;
-    const groups = [...new Set(records.map((row) => row.group))].sort();
-    const term = query.trim().toLowerCase();
-    const results = records.filter(({ item, group, sources }) =>
-        (!kind || group === kind) && (!engine || sources.includes(engine)) &&
-        (!term || [item.name, item.path, item.hash, group, item.source].some((value) => value.toLowerCase().includes(term)))
-    );
 
     return (
         <section className="mt-5 border-t border-border pt-5">
@@ -54,7 +46,7 @@ export default function DetectionResults({ detection, scanId }: { detection: Det
                         </select>
                     </div>
                     <p className="my-3 text-xs text-muted" aria-live="polite">{results.length} of {records.length} stored findings</p>
-                    {results.slice(0, limit).map(({ item, group, sources, index }) => (
+                    {results.slice(0, limit).map(({ item, group, sources, pairs, index }) => (
                         <details key={index} className="group mb-2 overflow-hidden rounded-lg border border-border bg-background">
                             <summary className="flex cursor-pointer list-none items-center gap-3 p-4 hover:bg-hover">
                                 <div className="min-w-0 flex-1">
@@ -68,7 +60,7 @@ export default function DetectionResults({ detection, scanId }: { detection: Det
                                 <ChevronDown size={17} className="group-open:rotate-180" />
                             </summary>
                             <div className="selectable space-y-3 break-all border-t border-border p-4 text-sm">
-                                {evidence(item).map(([source, name]) => <p key={source}><span className="block text-xs text-muted">{source} signature</span>{name}</p>)}
+                                {pairs.map(([source, name]) => <p key={source}><span className="block text-xs text-muted">{source} signature</span>{name}</p>)}
                                 <p><span className="block text-xs text-muted">Recorded path · {formatBytes(item.size)}</span>{item.path}</p>
                                 <p className="font-mono text-xs"><span className="block text-muted">SHA-256</span>{item.hash}</p>
                                 {scanId !== undefined && <MoveAction key={scanId} request={{ id: scanId, index }} path={item.path} />}

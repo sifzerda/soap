@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { classify, engines, evidence } from "../src/utils/classify.ts";
+import { classify, engines, evidence, prepareFindings, filterFindings } from "../src/utils/classify.ts";
 import { formatBytes } from "../src/utils/formatBytes.ts";
 import { formatTime } from "../src/utils/formatTime.ts";
 
@@ -135,4 +135,31 @@ test("calendar scheduling keeps local time across daylight saving changes", () =
         assert.equal(next.getHours(), 9);
         assert.equal(next.getDate(), cursor.getDate() + 1);
     }
+});
+
+test("filtered results preserve the saved finding index and paired evidence", () => {
+    const item = finding("Trojan / Demo", "ClamAV + YARA-X");
+    const { records, groups } = prepareFindings([finding("Virus"), item, finding("Virus")]);
+    assert.deepEqual(groups, ["Trojan", "Virus"]);
+    const results = filterFindings(records, "  DEMO ", "Trojan", "YARA-X");
+    assert.deepEqual(results.map(row => row.index), [1]);
+    assert.equal(results[0].item, item);
+    assert.deepEqual(results[0].pairs, evidence(item));
+    assert.deepEqual(filterFindings(records, "Demo", "Virus", ""), []);
+});
+
+test("clearing filters reuses the complete list and original ordering", () => {
+    const { records } = prepareFindings([finding("Spyware"), finding("Adware")]);
+    assert.equal(filterFindings(records, "   ", "", ""), records);
+    assert.deepEqual(filterFindings(records, "", "Adware", "").map(row => row.index), [1]);
+    assert.deepEqual(records.map(row => row.index), [0, 1]);
+});
+
+test("search matches individual fields without combining adjacent text", () => {
+    const { records } = prepareFindings([{ ...finding("Sample", "Soap SHA-256"), hash: "Cafe012", path: "Résumé.txt" }]);
+    for (const query of ["résumé", "CAFE", "unclassified", "soap sha", "sample"]) {
+        assert.equal(filterFindings(records, query, "", "SHA-256").length, 1);
+    }
+    assert.equal(filterFindings(records, "sample résumé", "", "").length, 0);
+    assert.equal(filterFindings(records, "", "", "ClamAV").length, 0);
 });

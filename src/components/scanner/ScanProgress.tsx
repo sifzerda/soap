@@ -1,13 +1,11 @@
 import EngineStatistics from "./EngineStatistics";
-// src/components/scanner/ScanProgress.tsx
-
+import { memo } from "react";
 import useClamAVStore from "../../store/useClamAVStore";
-import { Fingerprint, Bug, Database } from "lucide-react";
 import DetectionResults from "./DetectionResults";
 import {
     ScanLine, Square, CheckCircle2, CircleX, AlertTriangle,
     RotateCcw, Pause, Play, Files, Folder, HardDrive,
-    Gauge, Clock, SkipForward,
+    Gauge, Clock, SkipForward, Fingerprint, Bug, Database, type LucideIcon,
 } from "lucide-react";
 
 import Panel from "../ui/Panel";
@@ -20,13 +18,10 @@ import { formatBytes } from "../../utils/formatBytes";
 
 export default function ScanProgress() {
     const status = useScanStore((state) => state.status);
-    const progress = useScanStore((state) => state.progress);
     const cancelling = useScanStore((state) => state.cancelling);
     const controlling = useScanStore((state) => state.controlling);
     const activeScan = useScanStore((state) => state.activeScan);
     const explorerPath = useScanStore((state) => state.explorerPath);
-    const startedAt = useScanStore((state) => state.startedAt);
-    const completedAt = useScanStore((state) => state.completedAt);
 
     const cancelScan = useScanStore((state) => state.cancelScan);
     const pauseScan = useScanStore((state) => state.pauseScan);
@@ -40,58 +35,6 @@ export default function ScanProgress() {
     const cancelled = status === "cancelled";
     const failed = status === "failed";
     const running = scanning || paused;
-
-    const throughput = progress.elapsedMs > 0
-        ? formatBytes(progress.detection.bytesHashed * 1000 / progress.elapsedMs) + "/s"
-        : "—";
-
-    const statistics = [
-        {
-            label: "Files enumerated",
-            value: progress.files.toLocaleString(),
-            icon: Files,
-        },
-        {
-            label: "Directories",
-            value: progress.directories.toLocaleString(),
-            icon: Folder,
-        },
-        {
-            label: "Total size",
-            value: formatBytes(progress.totalBytes),
-            icon: HardDrive,
-        },
-        {
-            label: "Enumerated/sec",
-            value: progress.filesPerSecond.toLocaleString(),
-            icon: Gauge,
-        },
-        {
-            label: "Active duration",
-            value: formatTime(progress.elapsedMs),
-            icon: Clock,
-        },
-        {
-            label: "Skipped entries",
-            value: progress.skipped.toLocaleString(),
-            icon: SkipForward,
-        },
-        {
-            label: "Files hashed",
-            value: progress.detection.hashed.toLocaleString(),
-            icon: Fingerprint,
-        },
-        {
-            label: "Data hashed",
-            value: formatBytes(progress.detection.bytesHashed),
-            icon: Database,
-        },
-        {
-            label: "Non-test matches",
-            value: progress.detection.malwareCount.toLocaleString(),
-            icon: Bug,
-        },
-    ];
 
     return (
         <Panel>
@@ -166,20 +109,54 @@ export default function ScanProgress() {
                 )}
             </div>
 
+            <ScanDetails running={running} failed={failed} />
+
+            <p className="mt-6 text-xs text-amber-400">
+                Review engine coverage and skipped files before relying on this report.
+            </p>
+        </Panel>
+    );
+}
+
+type StatisticProps = {
+    label: string;
+    value: number;
+    icon: LucideIcon;
+    format?: (value: number) => string;
+};
+
+const Statistic = memo(function Statistic({ label, value, icon: Icon, format }: StatisticProps) {
+    return (
+        <div className="rounded-xl border border-border bg-background p-5">
+            <div className="mb-3 flex items-center justify-between">
+                <p className="text-xs text-muted">{label}</p>
+                <Icon size={17} className="text-accent" />
+            </div>
+            <p className="text-xl font-semibold tabular-nums">{format ? format(value) : value.toLocaleString()}</p>
+        </div>
+    );
+});
+
+const ScanDetails = memo(function ScanDetails({ running, failed }: { running: boolean; failed: boolean }) {
+    const progress = useScanStore((state) => state.progress);
+    const startedAt = useScanStore((state) => state.startedAt);
+    const completedAt = useScanStore((state) => state.completedAt);
+    const throughput = progress.elapsedMs > 0
+        ? formatBytes(progress.detection.bytesHashed * 1000 / progress.elapsedMs) + "/s"
+        : "—";
+
+    return (
+        <>
             <div className="mt-7 grid grid-cols-3 gap-4">
-                {statistics.map(({ label, value, icon: Icon }) => (
-                    <div key={label} className="rounded-xl border border-border bg-background p-5">
-                        <div className="mb-3 flex items-center justify-between">
-                            <p className="text-xs text-muted">{label}</p>
-
-                            <Icon size={17} className="text-accent" />
-                        </div>
-
-                        <p className="text-xl font-semibold tabular-nums">
-                            {value}
-                        </p>
-                    </div>
-                ))}
+                <Statistic icon={Files} label="Files enumerated" value={progress.files} />
+                <Statistic icon={Folder} label="Directories" value={progress.directories} />
+                <Statistic icon={HardDrive} label="Total size" value={progress.totalBytes} format={formatBytes} />
+                <Statistic icon={Gauge} label="Enumerated/sec" value={progress.filesPerSecond} />
+                <Statistic icon={Clock} label="Active duration" value={progress.elapsedMs} format={formatTime} />
+                <Statistic icon={SkipForward} label="Skipped entries" value={progress.skipped} />
+                <Statistic icon={Fingerprint} label="Files hashed" value={progress.detection.hashed} />
+                <Statistic icon={Database} label="Data hashed" value={progress.detection.bytesHashed} format={formatBytes} />
+                <Statistic icon={Bug} label="Non-test matches" value={progress.detection.malwareCount} />
             </div>
 
             <p className="mt-3 text-right text-xs tabular-nums text-muted">
@@ -255,10 +232,6 @@ export default function ScanProgress() {
                     <ScanErrors errors={progress.errorDetails} total={progress.errors} />
                 </>
             )}
-
-            <p className="mt-6 text-xs text-amber-400">
-                Review engine coverage and skipped files before relying on this report.
-            </p>
-        </Panel>
+        </>
     );
-}
+});
