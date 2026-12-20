@@ -2,7 +2,7 @@ use crate::error::{AppError, AppResult, blocking, maintenance};
 mod vault;
 use crate::database::{
     database_path,
-    history::{get_scan_report, timestamp},
+    history::{get_finding, timestamp},
 };
 use tauri::AppHandle;
 use vault::{Finding, Item, Vault};
@@ -23,12 +23,7 @@ async fn run<T: Send + 'static>(
 
 #[tauri::command]
 pub async fn quarantine_file(app: AppHandle, id: i64, index: usize) -> AppResult<()> {
-    let report = get_scan_report(app.clone(), id).await?;
-    let mut json: serde_json::Value = serde_json::from_str(&report)?;
-    let row = json
-        .pointer_mut(&format!("/detection/detections/{index}"))
-        .ok_or(AppError::Invalid("Finding missing from saved scan."))?;
-    let finding: Finding = serde_json::from_value(row.take())?;
+    let finding: Finding = serde_json::from_str(&get_finding(app.clone(), id, index).await?)?;
     run(app, move |v| v.isolate(finding, timestamp())).await
 }
 #[tauri::command]

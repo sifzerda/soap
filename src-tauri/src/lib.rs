@@ -56,6 +56,7 @@ pub fn run() {
     builder
         .plugin(tauri_plugin_dialog::init())
         .manage(ScannerState::default())
+        .manage(database::Database::default())
         .invoke_handler(tauri::generate_handler![
             validate_yara,
             background::background_settings,
