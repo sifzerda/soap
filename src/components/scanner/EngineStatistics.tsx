@@ -1,3 +1,4 @@
+import ArchiveCoverage from "./ArchiveCoverage";
 import type { DetectionStats } from "../../types/scanner";
 
 export default function EngineStatistics({ detection }: { detection: DetectionStats }) {
@@ -34,6 +35,7 @@ export default function EngineStatistics({ detection }: { detection: DetectionSt
                     {engine.lastError && <p className="selectable mt-1">{engine.lastError}</p>}
                 </div>
             )}
+            <ArchiveCoverage data={detection.archives} />
             {yara && (
                 <div className="mt-5 border-t border-border pt-4 text-sm">
                     <div className="flex flex-wrap justify-between gap-2">

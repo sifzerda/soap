@@ -1,3 +1,4 @@
+pub mod archives;
 pub mod hasher;
 pub mod models;
 pub mod yara;
@@ -35,7 +36,7 @@ pub fn inspect_file(
             stats.clamav.last_error = Some(message);
             None
         }
-        ClamOutcome::Verdict(ClamVerdict::LimitExceeded(message)) => {
+        ClamOutcome::Verdict(ClamVerdict::LimitExceeded(message) | ClamVerdict::Encrypted(message)) => {
             stats.clamav.limited += 1;
             stats.clamav.last_error = Some(message);
             None

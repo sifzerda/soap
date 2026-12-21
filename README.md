@@ -182,3 +182,23 @@ Expand a result to mark it Reviewed or Suspected false positive. Choose Needs re
 Under Settings → YARA-X → Edit local rules, Append PDF review rules adds two optional marker pairs to the draft. These match some legitimate documents and miss encoded or compressed content. They do not parse PDFs. Check draft compiles without saving. Validate and save selects the set for future scans when YARA-X is enabled. One prior custom source is retained locally. Load previous version puts it back in the editor for validation. Existing limits of 64 rules, 64 KiB source and 8 MiB file content apply.
 
 For verification run npm run verify. The Rust test compiles the same .yar file used by the editor against short inert byte strings. Check the draft, undo it, and confirm your existing selection stays unchanged. In a saved report, mark a finding, filter for it, reset filters and clear its review. Confirm the original match count stays unchanged.
+
+## Stage 18 archive inspection
+
+Soap recognises ZIP, RAR and 7z headers during the existing file read, even for renamed containers. Extensions are fallback hints. Unreadable or oversized files can only be identified by name. Excluded files and unvisited folders do not count. Soap hashes and applies YARA-X to the outer file. It streams the original bytes to ClamAV, which handles unpacking and nested content. No archive members are written by Soap. ClamAV may use its own temporary storage.
+
+### Configure the managed engine
+
+1. Run `npm run archives:check` to preview changes to `%LOCALAPPDATA%\Soap\ClamAV\clamd.conf`. This requires an existing configured installation. It does not query live daemon settings.
+2. To opt in, stop the Soap-managed engine and quit Soap. Run `npm run archives:configure`. It backs up the previous config alongside the original before replacement. Restart Soap and its managed engine. If startup fails, stop it and restore the printed backup to clamd.conf. External daemons are outside this configuration tool.
+3. Enable ClamAV in Settings. The profile enables archive scanning, heuristic alerts, encrypted archive alerts and limit alerts. It caps scan data at 256 MiB per input, file size at 100 MiB, recursion at 8, members at 5,000 and MaxScanTime at 45 seconds. Existing smaller positive limits are retained. Daemon limits affect other input types too. Soap streams at most 100 MiB per file. These controls reduce resource use but cannot guarantee protection against every archive bomb. Time and alert support vary by engine version and format.
+
+### Interpret results
+
+See Engine coverage in the current or saved report. Each candidate has one outer result. No match means ClamAV returned OK. It does not prove every member was decoded. Support varies by installed build, especially RAR. Recognised encrypted archive and limit alerts count as incomplete checks, without creating a malware finding by themselves. The scanner cannot infer unreported limits or identify the exact member from the stream response. Independent local findings remain visible. File actions apply to the entire container. Up to 200 paths and verdicts are saved per scan, favouring alerts. Earlier reports remain readable. Pausing stops Soap's work and excludes the pause from the verdict timeout. A daemon already processing submitted bytes can continue independently.
+
+### Windows acceptance checks
+
+Run npm run verify. Use disposable, harmless samples. Scan a ZIP containing another ZIP, a RAR, a 7z and a renamed copy of a ZIP. Confirm header recognition and compare the saved report. Check a password-protected ZIP with archive alerts enabled. Repeat with ClamAV disabled and verify unchecked counts. Check pause, resume and cancel with a folder of test archives. The archive profile does not activate filesystem monitoring.
+
+ClamAV reference https://docs.clamav.net/manual/Development/libclamav.html

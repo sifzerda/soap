@@ -17,7 +17,24 @@ export interface Detection {
     source: string;
 }
 
+export interface ArchiveStats {
+    total: number;
+    matches: number;
+    noMatch: number;
+    encrypted: number;
+    limited: number;
+    unchecked: number;
+    details: {
+        path: string;
+        format: "Zip" | "Rar" | "SevenZip" | "Other";
+        byHeader: boolean;
+        status: string;
+        evidence: string;
+    }[];
+}
+
 export interface DetectionStats {
+    archives?: ArchiveStats;
     yara?: YaraStats;
     clamav?: ClamStats;
     hashed: number;

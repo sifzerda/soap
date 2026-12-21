@@ -163,3 +163,18 @@ fn invalid_rules_are_rejected() {
     assert!(Exclusions::compile(vec![Rule::Folder("..".into())]).is_err());
     assert!(Exclusions::compile((0..257).map(|n| Rule::Extension(n.to_string())).collect()).is_err());
 }
+
+#[test]
+fn renamed_empty_zip_is_visible_when_the_daemon_is_disabled() {
+    let root = Folder::new();
+    let mut zip = vec![0u8; 22];
+    zip[..4].copy_from_slice(b"PK\x05\x06");
+    fs::write(root.0.join("renamed.bin"), zip).unwrap();
+    let result = run(vec![root.0.clone()], PerformanceMode::Low, &AtomicU8::new(1), None);
+    let report = serde_json::to_value(result).unwrap();
+    let archives = &report["detection"]["archives"];
+    assert_eq!(archives["total"], 1);
+    assert_eq!(archives["unchecked"], 1);
+    assert_eq!(archives["details"][0]["format"], "Zip");
+    assert_eq!(archives["details"][0]["byHeader"], true);
+}

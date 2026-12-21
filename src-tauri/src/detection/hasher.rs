@@ -19,6 +19,7 @@ pub enum ClamOutcome {
 
 pub enum HashResult {
     Completed {
+        archive: Option<super::archives::Format>,
         hash: [u8; 32],
         bytes: u64,
         clamav: ClamOutcome,
@@ -51,6 +52,7 @@ pub fn hash_file(
     yara.begin(initial.len());
     let mut hasher = Sha256::new();
     let mut total = 0_u64;
+    let mut prefix = [0u8; 8];
 
     let mut clamav = ClamOutcome::Disabled;
     let mut stream = if !enable_clamav {
@@ -87,6 +89,11 @@ pub fn hash_file(
             break;
         }
 
+        if total < 8 {
+            let pos = total as usize;
+            let take = count.min(8 - pos);
+            prefix[pos..pos + take].copy_from_slice(&buffer[..take]);
+        }
         total = total.saturating_add(count as u64);
 
         if total > max_bytes {
@@ -132,6 +139,7 @@ pub fn hash_file(
     let hash = hasher.finalize().into();
 
     Ok(HashResult::Completed {
+        archive: super::archives::header(&prefix[..total.min(8) as usize]),
         hash,
         bytes: total,
         clamav,

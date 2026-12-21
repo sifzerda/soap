@@ -125,6 +125,7 @@ fn send_progress(progress: &ScanProgress, channel: &Channel<ScanProgress>) -> Re
         error_details: Vec::new(),
 
         detection: DetectionStats {
+            archives: progress.detection.archives.snapshot(),
             hashed: progress.detection.hashed,
             bytes_hashed: progress.detection.bytes_hashed,
             oversized: progress.detection.oversized,
@@ -187,6 +188,7 @@ impl Coordinator<'_> {
             self.publish()?;
         }
         if size > self.max_bytes {
+            self.progress.detection.archives.skipped(&path, "Above the Soap file size limit.");
             self.progress.detection.oversized += 1;
             return Ok(());
         }
@@ -227,6 +229,7 @@ impl Coordinator<'_> {
     fn record(&mut self, path: PathBuf, result: io::Result<HashResult>) {
         match result {
             Ok(HashResult::Completed {
+                archive,
                 hash,
                 bytes,
                 clamav,
@@ -235,6 +238,7 @@ impl Coordinator<'_> {
                 let stats = &mut self.progress.detection;
                 let errors = stats.clamav.errors;
                 let scans = stats.clamav.scanned;
+                stats.archives.observe(&path, archive, &clamav);
                 inspect_file(&path, hash, bytes, clamav, yara, stats);
                 if stats.clamav.errors > errors {
                     self.streak += 1;
@@ -249,8 +253,12 @@ impl Coordinator<'_> {
                 }
             }
             Ok(HashResult::Cancelled) => self.progress.cancelled = true,
-            Ok(HashResult::Oversized) => self.progress.detection.oversized += 1,
+            Ok(HashResult::Oversized) => {
+                self.progress.detection.archives.skipped(&path, "Above the Soap file size limit.");
+                self.progress.detection.oversized += 1;
+            }
             Err(error) => {
+                self.progress.detection.archives.skipped(&path, "Could not finish reading the file.");
                 self.progress.detection.hash_errors += 1;
                 record_error(&mut self.progress, &path, error);
             }
