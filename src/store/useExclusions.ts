@@ -8,12 +8,17 @@ interface State {
     remove: (rule: Exclusion) => void;
 }
 
-export default create<State>()(persist(set => ({
+function makeStore(name: string) { return create<State>()(persist(set => ({
     rules: [],
     add: rule => set(state => ({ rules: addRule(state.rules, rule) })),
     remove: rule => set(state => ({ rules: state.rules.filter(item => item !== rule) })),
 }), {
-    name: "soap-exclusions",
+    name,
     partialize: ({ rules }) => ({ rules }),
     merge: (saved, current) => ({ ...current, rules: restoreRules((saved as { rules?: unknown })?.rules) }),
 }));
+
+}
+const shield = makeStore("soap-exclusions");
+export default shield;
+export const useCleanupExclusions = import.meta.env.VITE_SOAP_SUITE === "1" ? makeStore("spritz-exclusions") : shield;

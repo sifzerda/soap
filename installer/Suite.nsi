@@ -10,11 +10,11 @@ ShowInstDetails show
 !include "LogicLib.nsh"
 
 !define MUI_ABORTWARNING
-!define MUI_COMPONENTSPAGE_TEXT_TOP "Choose one or both Soap components. Unchecked apps will be left unchanged. Each app can be uninstalled separately."
+!define MUI_COMPONENTSPAGE_TEXT_TOP "Selecting both installs one Soap app. Remove older separate installations first if switching editions."
 !define MUI_PAGE_CUSTOMFUNCTION_LEAVE ValidateChoices
 !insertmacro MUI_PAGE_COMPONENTS
 !insertmacro MUI_PAGE_INSTFILES
-!define MUI_FINISHPAGE_TEXT "Setup finished. Open the installed apps from Start. To add another app later, run this installer again."
+!define MUI_FINISHPAGE_TEXT "Setup finished. Open your selected edition from Start."
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_LANGUAGE "English"
 
@@ -37,10 +37,21 @@ ShowInstDetails show
 !macroend
 
 Section "Shield - Security scanner" SEC_SHIELD
-    !insertmacro InstallApp Shield
 SectionEnd
 Section /o "Spritz - System cleanup" SEC_SPRITZ
-    !insertmacro InstallApp Spritz
+SectionEnd
+
+Section "-Install Soap"
+    ${If} ${SectionIsSelected} ${SEC_SHIELD}
+    ${AndIf} ${SectionIsSelected} ${SEC_SPRITZ}
+        !insertmacro InstallApp Combined
+    ${ElseIf} ${SectionIsSelected} ${SEC_SHIELD}
+        !insertmacro InstallApp Shield
+    ${ElseIf} ${SectionIsSelected} ${SEC_SPRITZ}
+        !insertmacro InstallApp Spritz
+    ${Else}
+        Abort
+    ${EndIf}
 SectionEnd
 
 Function ValidateChoices

@@ -97,13 +97,9 @@ Further Developments:
 ~~Notifications:	Native Windows notifications for scan completion, detections and definition updates.~~
 ~~Scheduled scans:	Daily, weekly and monthly automatic scans.~~
 Application updater:	Signed application updates through GitHub Releases.
-ClamAV distribution:	Simplify engine installation, setup and definition maintenance.
+~~ClamAV distribution:	Simplify engine installation, setup and definition maintenance.~~
 Security audit:	Review Tauri permissions, filesystem operations, quarantine handling and dependencies.
 ~~Incremental scanning;:	Skip previously scanned, unchanged files while invalidating cached results when definitions change.~~
-
-
-
-
 
 14	Security audit:	Tauri permissions, IPC validation, filesystem safety, dependency review and database security.
 15	Scan exclusions:	Individual files, directories, extensions, persistent settings and exclusion management.
@@ -117,10 +113,11 @@ Security audit:	Review Tauri permissions, filesystem operations, quarantine hand
 21	Adaptive resource management:	Dynamic concurrency, CPU and memory awareness, workload throttling and manual overrides.
 
 22	Interactive scan reports:	Charts, detection breakdowns, filtering, searching and PDF, JSON and CSV exports.
-23	Native notifications:	Windows notifications for completed scans, detections, failures and definition updates.
-24	Scheduled scans:	Daily, weekly and monthly schedules, missed scans and Windows Task Scheduler integration.
+~~23	Native notifications:	Windows notifications for completed scans, detections, failures and definition updates.~~
+~~24	Scheduled scans:	Daily, weekly and monthly schedules, missed scans and Windows Task Scheduler integration.~~
 
 25	Application updater:	Signed updates, GitHub Releases integration, update preferences and release notes.
+
 ## Stage 14 defensive configuration review
 
 See [the review and Windows checklist](SECURITY-REVIEW.md). Run `npm run verify` and exercise the installed app before release.
@@ -287,3 +284,64 @@ Only after a successful build, attach both files from dist/releases/vVERSION to 
 ### Windows smoke test
 
 Install the earlier configured build. Check Settings → Soap updates against a newer release signed by the same key. Confirm the displayed version and click Download and install. Reopen Soap and check again. Verify no newer release is offered. Confirm that active scans disable installation. Use a separate test repository for negative signature tests, never a production release.
+
+
+
+
+
+./////////////////////////////////
+
+
+PS C:\Users\tydam\bootcamp\soap> $kit = "$HOME\Downloads\soap-security-repair-v2"
+>> 
+>> Expand-Archive "$kit.zip" -DestinationPath $kit -Force                                                        
+>>                                                                                                               
+>> node "$kit\repair.cjs" --check                                                                                
+Project markers 29=yes 33=no 35=no 39=no 45=no 49=no 51=no 52=no 53=no 54=no 55=no                               
+Branch development/security                                                                                      
+Mixed layout. No changes made. Unmatched files: src-tauri/combined.conf.json, shield/recovery/manifest.json, spritz/privacy-extension/manifest.json
+PS C:\Users\tydam\bootcamp\soap> git status
+>> git branch -a
+>> git log --oneline --decorate -15
+On branch development/security
+Your branch is up to date with 'origin/development/security'.
+
+Changes to be committed:
+  (use "git restore --staged <file>..." to unstage)
+        modified:   README.md
+
+Changes not staged for commit:
+  (use "git add <file>..." to update what will be committed)
+  (use "git restore <file>..." to discard changes in working directory)
+        modified:   README.md
+        modified:   package.json
+
+  development/core
+  development/refactor
+* development/security
+  feature/clamav
+  master
+  remotes/origin/HEAD -> origin/master
+  remotes/origin/development/core
+  remotes/origin/development/refactor
+  remotes/origin/development/security
+  remotes/origin/feature/clamav
+  remotes/origin/master
+75834ba (HEAD -> development/security, origin/development/security) package.json
+615b958 adding spritz functions
+05c9b03 adding spritz
+e5f2d82 development
+f0edebe Consolidate Git exclusions and protect signing credentials
+09ac16d Add archive recognition, ClamAV inspection limits and archive coverage reporting
+b82d3da Improve detection classification, evidence, false-positive reviews and YARA rule management
+a072bf3 Add persistent scan exclusions and quarantine integrity and bulk management
+2fae170 Harden Tauri permissions, scan validation and database configuration
+cbc5925 Finalise Soap branding and native Windows icons
+d17cbb8 icons
+cf7415f (origin/master, origin/HEAD, master) merge feature into master
+334e6f3 (feature/clamav) Merge refactoring into feature/clamav
+fa48936 (origin/development/refactor, development/refactor) md
+177521f Complete Soap refactor and consolidate regression testing
+
+
+ 

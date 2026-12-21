@@ -11,8 +11,12 @@ const execute = (cwd, file, args) => execFileSync(file, args, { cwd, stdio:"inhe
 const tauri = (cwd, ...args) => execute(cwd, process.execPath, [cli, ...args]);
 const cargo = (cwd, ...args) => execute(cwd, "cargo", [...args, "--manifest-path", "src-tauri/Cargo.toml"]);
 const mode = process.argv[2];
-if (!["dev","verify","build"].includes(mode)) throw Error("Choose dev, verify or build.");
-if (mode === "dev") {
+if (!["dev","verify","build","combined"].includes(mode)) throw Error("Choose dev, combined, verify or build.");
+const combined = ["--features","combined","--config","src-tauri/combined.conf.json"];
+process.env.VITE_SOAP_SUITE = mode === "combined" ? "1" : "0";
+if (mode === "combined") {
+    tauri(root, "dev", ...combined);
+} else if (mode === "dev") {
     tauri(spritz, "dev");
 } else {
     if (mode === "build" && (process.platform !== "win32" || process.arch !== "x64" ||
@@ -24,14 +28,19 @@ if (mode === "dev") {
     if (!existsSync(join(spritz, "src-tauri/Cargo.lock"))) cargo(spritz, "generate-lockfile");
     cargo(spritz, "test", "--locked");
     cargo(spritz, "clippy", "--locked", "--all-targets");
+    cargo(root, "test", "--features","combined","--locked");
+    cargo(root, "clippy", "--features","combined","--locked","--all-targets");
     if (mode === "build") {
         mkdirSync(out, {recursive:true});
-        for (const [name, cwd] of [["Shield",root], ["Spritz",spritz]]) {
+        for (const [name, cwd] of [["Shield",root], ["Spritz",spritz], ["Combined",root]]) {
+            const both = name === "Combined";
+            process.env.VITE_SOAP_SUITE = both ? "1" : "0";
+            const product = both ? "Soap" : "Soap "+name;
             const version = JSON.parse(readFileSync(join(cwd,"src-tauri/tauri.conf.json"),"utf8")).version;
             const started = Date.now();
-            tauri(cwd, "build", "--bundles", "nsis", "--", "--locked");
+            tauri(cwd, "build", "--bundles", "nsis", ...(both ? combined : []), "--", "--locked");
             const dir = join(cwd,"src-tauri/target/release/bundle/nsis");
-            const files = readdirSync(dir).filter(file => file === "Soap "+name+"_"+version+"_x64-setup.exe");
+            const files = readdirSync(dir).filter(file => file === product+"_"+version+"_x64-setup.exe");
             if (files.length !== 1 || statSync(join(dir, files[0])).mtimeMs < started - 3000)
                 throw Error("Expected a freshly built x64 NSIS installer for " + name);
             copyFileSync(join(dir,files[0]), join(out,name+"-setup.exe"));

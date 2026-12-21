@@ -9,6 +9,7 @@ mod explorer;
 mod notifications;
 mod quarantine;
 mod scanner;
+#[cfg(not(feature = "combined"))]
 mod updates;
 
 use scanner::{ScannerState, cancel_scan, pause_scan, resume_scan, start_scan};
@@ -55,12 +56,14 @@ pub fn run() {
     };
     #[cfg(windows)]
     let builder = builder.on_window_event(background::window_event);
-    builder
-        .plugin(tauri_plugin_updater::Builder::new().build())
+    #[cfg(not(feature = "combined"))]
+    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    let builder = builder
         .plugin(tauri_plugin_dialog::init())
         .manage(ScannerState::default())
-        .manage(database::Database::default())
-        .invoke_handler(tauri::generate_handler![
+        .manage(database::Database::default());
+    #[cfg(not(feature = "combined"))]
+    let builder = builder.invoke_handler(tauri::generate_handler![
             validate_yara,
             background::background_settings,
             explorer::explorer_menu,
@@ -89,11 +92,47 @@ pub fn run() {
             definition_status,
             clamav::verify_definitions,
             update_definitions,
-        ])
+        ]);
+    #[cfg(feature = "combined")]
+    let builder = builder.invoke_handler(tauri::generate_handler![
+            validate_yara,
+            background::background_settings,
+            explorer::explorer_menu,
+            explorer::take_explorer_request,
+            explorer::reveal_finding,
+            quarantine::quarantine_file,
+            quarantine::list_quarantine,
+            quarantine::verify_quarantined,
+            quarantine::restore_file,
+            quarantine::remove_quarantined,
+            quarantine::removal_history,
+            detection::cache::scan_cache,
+            notifications::send_notice,
+            scanner::cleanup::preview_cleanup,
+            scanner::cleanup::recycle_selected,
+            scanner::cleanup::bin_summary,
+            scanner::cleanup::browsers::browser_caches,
+            scanner::cleanup::developer::developer_usage,
+            start_scan,
+            pause_scan,
+            resume_scan,
+            cancel_scan,
+            get_scan_history,
+            get_scan_report,
+            get_clamav_status,
+            clamav::inspect_clamav_setup,
+            clamav::prepare_clamav,
+            control_engine,
+            set_engine_idle,
+            definition_status,
+            clamav::verify_definitions,
+            update_definitions,
+        ]);
+    builder
         .setup(|_app| {
             use tauri::Manager;
             if let Some(window) = _app.get_webview_window("main") {
-                window.set_title("Soap Shield")?;
+                window.set_title(if cfg!(feature = "combined") { "Soap" } else { "Soap Shield" })?;
             }
             if let Ok(dir) = _app.path().app_log_dir() {
                 diagnostics::init(dir);

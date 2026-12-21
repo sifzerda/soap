@@ -1,4 +1,6 @@
 use crate::error::{AppError, AppResult, blocking, maintenance};
+#[cfg(feature = "combined")]
+pub mod cleanup;
 mod engine;
 mod resources;
 mod exclusions;

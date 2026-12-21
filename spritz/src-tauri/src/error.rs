@@ -5,8 +5,8 @@ pub type AppResult<T> = Result<T, AppError>;
 
 #[derive(Debug, Error)]
 pub enum AppError {
-    #[error("Another cleanup operation is running.")]
-    Busy,
+    #[error("{0}")]
+    Busy(&'static str),
     #[error(transparent)]
     Io(#[from] std::io::Error),
     #[error(transparent)]
@@ -27,4 +27,9 @@ pub async fn blocking<T: Send + 'static>(
     task: impl FnOnce() -> AppResult<T> + Send + 'static,
 ) -> AppResult<T> {
     tauri::async_runtime::spawn_blocking(task).await.map_err(AppError::Runtime)?
+}
+
+static MAINTENANCE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+pub fn maintenance(message: &'static str) -> AppResult<std::sync::MutexGuard<'static, ()>> {
+    MAINTENANCE.try_lock().map_err(|_| AppError::Busy(message))
 }

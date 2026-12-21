@@ -8,3 +8,6 @@
     :root { --color-accent: #5eead4; }
 }
 @source "./Browsers.tsx";
+@source "./Developer.tsx";
+
+@source "./Spritz.tsx";

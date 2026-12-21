@@ -2,12 +2,14 @@ import { useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Brush } from "lucide-react";
 import Panel from "../components/ui/Panel";
-import useExclusions from "../store/useExclusions";
+import { useCleanupExclusions as useExclusions } from "../store/useExclusions";
 import { formatBytes } from "../utils/formatBytes";
 import { confirmationText, selectedIndices, summarize, type Preview } from "../utils/cleanup";
 
 const field = "rounded-lg border border-border bg-background px-3 py-2 text-sm";
 const categories = {
+    npmlogs: ["npm debug logs", "Old debug logs in the standard npm log folder."],
+    vslogs: ["Visual Studio logs", "Old .log files in the local ServiceHub logs folder. Keep logs needed for diagnostics."],
     temp: ["Temporary files", ".tmp and .temp files directly inside your user Temp folder."],
     dumps: ["Crash dumps", ".dmp and .mdmp files in your local CrashDumps folder. Keep files needed for troubleshooting."],
     reports: ["Error reports", ".wer files in the local Windows Error Reporting archive and its immediate subfolders."],
@@ -28,8 +30,8 @@ function loadHistory(): Entry[] {
 function deltaText(delta: number | null) {
     return delta === null ? "Unavailable" : (delta < 0 ? "−" : delta > 0 ? "+" : "") + formatBytes(Math.abs(delta));
 }
-export default function Cleanup({ onBusy, cache }: { onBusy: (busy: boolean) => void; cache?: {id:string; browser:string; kind:string; running:boolean|null} }) {
-    const [category, setCategory] = useState<Category>("temp");
+export default function Cleanup({ onBusy, cache, developer = false }: { developer?: boolean; onBusy: (busy: boolean) => void; cache?: {id:string; browser:string; kind:string; running:boolean|null} }) {
+    const [category, setCategory] = useState<Category>(developer ? "npmlogs" : "temp");
     const [review, setReview] = useState(false);
     const [typed, type] = useState("");
     const [outcome, finish] = useState<Outcome | null>(null);
@@ -43,7 +45,7 @@ export default function Cleanup({ onBusy, cache }: { onBusy: (busy: boolean) => 
         catch (e) { setBinError(String(e)); }
     }
     const rules = useExclusions(s => s.rules);
-    const [days, setDays] = useState(7);
+    const [days, setDays] = useState(developer ? 30 : 7);
     const [report, show] = useState<Preview | null>(null);
     const [busy, wait] = useState(false);
     const [error, fail] = useState("");
@@ -91,10 +93,10 @@ export default function Cleanup({ onBusy, cache }: { onBusy: (busy: boolean) => 
         <Panel>
             <div className="flex items-center gap-3">
                 <Brush className="text-accent" />
-                <h2 className="text-lg font-semibold">{cache ? cache.kind : "System cleanup"}</h2>
+                <h2 className="text-lg font-semibold">{cache ? cache.kind : developer ? "Developer logs" : "System cleanup"}</h2>
             </div>
             {!cache && <div className="mt-4 flex flex-wrap gap-2">
-                {(Object.keys(categories) as Category[]).map(id => <button key={id} disabled={busy || review}
+                {(Object.keys(categories) as Category[]).filter(id => developer === (id === "npmlogs" || id === "vslogs")).map(id => <button key={id} disabled={busy || review}
                     className={field + " aria-pressed:text-accent aria-pressed:border-accent"}
                     aria-pressed={category === id} onClick={() => { reset(); setCategory(id); }}>{categories[id][0]}</button>)}
             </div>}

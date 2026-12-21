@@ -1,0 +1,5 @@
+{
+  "productName":"Soap",
+  "app":{"security":{"capabilities":["combined-tools"]}},
+  "bundle":{"targets":["nsis"]}
+}

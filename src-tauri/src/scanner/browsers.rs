@@ -67,7 +67,7 @@ pub(super) fn cache_name(name: &str, firefox: bool) -> bool {
 }
 
 pub(super) fn target(id: &str) -> AppResult<Cache> {
-    TARGETS.lock().map_err(|_| AppError::Busy)?.iter().find(|c| c.id == id)
+    TARGETS.lock().map_err(|_| AppError::Busy("Another cleanup operation is running."))?.iter().find(|c| c.id == id)
         .cloned().ok_or(AppError::Invalid("Refresh the cache list."))
 }
 
@@ -104,7 +104,7 @@ fn application_targets(base: &Path, rules: &Exclusions, names: Option<&HashSet<S
 }
 
 fn store_targets(found: Vec<Cache>) -> AppResult<Vec<Cache>> {
-    *TARGETS.lock().map_err(|_| AppError::Busy)? = found.clone();
+    *TARGETS.lock().map_err(|_| AppError::Busy("Another cleanup operation is running."))? = found.clone();
     Ok(found)
 }
 

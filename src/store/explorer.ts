@@ -30,6 +30,7 @@ export function initialiseExplorer() {
             pending ??= await invoke<string | null>("take_explorer_request");
             if (!active || !pending) return;
             if (busy()) { wake(); return; }
+            window.dispatchEvent(new Event("soap-show-shield"));
             const path = pending;
             pending = null;
             useAppStore.getState().setActivePage("scan");

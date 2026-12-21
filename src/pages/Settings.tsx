@@ -71,13 +71,13 @@ export default function Settings() {
         { group: "Detection", terms: "clamav settings engine startup idle", content: <ClamAVSettings /> },
         { group: "Detection", terms: "clamav definition updates signatures databases freshclam", content: <DefinitionSettings /> },
         { group: "Detection", terms: "yara rules signatures", content: <YaraSettings /> },
-        { group: "About", terms: "soap application updates version download", content: <UpdateSettings /> },
+        { group: "About", terms: "soap application updates version download", content: import.meta.env.VITE_SOAP_SUITE === "1" ? <Panel>Update both modules together using Soap Setup.</Panel> : <UpdateSettings /> },
         { group: "About", terms: "soap version about credits", content: <Panel>
                 <div className="flex items-center gap-4">
                     <img src="/soap-dispenser.png" alt="" width={36} height={36} className="shrink-0 object-contain" draggable={false} />
 
                     <div>
-                        <h2 className="text-lg font-semibold">Soap Shield</h2>
+                        <h2 className="text-lg font-semibold">{import.meta.env.VITE_SOAP_SUITE === "1" ? "Soap" : "Soap Shield"}</h2>
 
                         <p className="text-sm text-muted">
                             Version {version}

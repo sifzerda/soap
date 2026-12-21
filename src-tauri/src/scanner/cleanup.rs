@@ -1,3 +1,5 @@
+#[path = "developer.rs"]
+pub mod developer;
 #[path = "browsers.rs"]
 pub mod browsers;
 use super::exclusions::{Exclusions, Rule};
@@ -7,13 +9,15 @@ use std::{collections::HashSet, path::PathBuf, sync::Mutex, time::Instant};
 
 #[derive(Clone, Copy, Deserialize)]
 #[serde(rename_all = "lowercase")]
-pub enum Category { Temp, Dumps, Reports, Thumbnails, Chromium, Firefox }
+pub enum Category { Temp, Dumps, Reports, Thumbnails, Chromium, Firefox, NpmLogs, VsLogs }
 
 impl Category {
     fn root(self) -> AppResult<PathBuf> {
         let base = dirs::data_local_dir().ok_or(AppError::NoProfile)?;
         Ok(base.join(match self {
             Self::Chromium | Self::Firefox => return Err(AppError::Invalid("Choose a discovered cache.")),
+            Self::NpmLogs => "npm-cache/_logs",
+            Self::VsLogs => "Temp/servicehub/logs",
             Self::Temp => "Temp",
             Self::Dumps => "CrashDumps",
             Self::Reports => "Microsoft/Windows/WER/ReportArchive",
@@ -28,6 +32,9 @@ impl Category {
         match self {
             Self::Chromium => browsers::cache_name(&name, false),
             Self::Firefox => browsers::cache_name(&name, true),
+            Self::NpmLogs => name.ends_with(".log") && name.contains("-debug-")
+                && name.as_bytes().first().is_some_and(u8::is_ascii_digit),
+            Self::VsLogs => name.ends_with(".log"),
             Self::Temp => name.ends_with(".tmp") || name.ends_with(".temp"),
             Self::Dumps => name.ends_with(".dmp") || name.ends_with(".mdmp"),
             Self::Reports => name.ends_with(".wer"),
@@ -160,7 +167,7 @@ fn inspect(root: &Path, days: u32, rules: &Exclusions, now: SystemTime, category
 #[tauri::command]
 pub async fn preview_cleanup(cache_id: Option<String>, category: Category, days: u32, exclusions: Vec<Rule>) -> AppResult<Preview> {
     blocking(move || {
-        let mut plan = PLAN.try_lock().map_err(|_| AppError::Busy)?;
+        let mut plan = PLAN.try_lock().map_err(|_| AppError::Busy("Another cleanup operation is running."))?;
         *plan = None;
         let browser = cache_id.as_deref().map(browsers::target).transpose()?;
         let (root, category) = match &browser {
@@ -249,7 +256,8 @@ fn recycle(path: &Path) -> bool {
 #[tauri::command]
 pub async fn recycle_selected(token: String, indices: Vec<usize>, confirmation: String, exclusions: Vec<Rule>) -> AppResult<Outcome> {
     blocking(move || {
-        let mut guard = PLAN.try_lock().map_err(|_| AppError::Busy)?;
+        let _lock = crate::error::maintenance("Finish Shield scans and maintenance before recycling.")?;
+        let mut guard = PLAN.try_lock().map_err(|_| AppError::Busy("Another cleanup operation is running."))?;
         let invalid = || AppError::Invalid("Selection expired or changed. Preview again.");
         let plan = guard.take().ok_or_else(invalid)?;
         if !valid_selection(&plan, &token, &indices, &confirmation) {

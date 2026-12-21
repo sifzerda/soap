@@ -1,14 +1,15 @@
 import { useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { FolderMinus, X } from "lucide-react";
-import useExclusions from "../../store/useExclusions";
+import useExclusions, { useCleanupExclusions } from "../../store/useExclusions";
 import { MAX_RULES, type Exclusion } from "../../utils/exclusions";
 import Panel from "../ui/Panel";
 
 const button = "rounded-lg border border-border bg-background px-3 py-2 hover:text-accent disabled:opacity-50";
 
 export default function ExclusionSettings({ cleanup = false }: { cleanup?: boolean }) {
-    const { rules, add, remove } = useExclusions();
+    const useRules = cleanup ? useCleanupExclusions : useExclusions;
+    const { rules, add, remove } = useRules();
     const [ext, setExt] = useState("");
     const [error, setError] = useState("");
     const [busy, setBusy] = useState(false);

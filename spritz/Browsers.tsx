@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import Panel from "../src/components/ui/Panel";
 import Cleanup from "../src/pages/Cleanup";
-import useExclusions from "../src/store/useExclusions";
+import { useCleanupExclusions as useExclusions } from "../src/store/useExclusions";
 
 interface Cache {
     id: string;

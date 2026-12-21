@@ -17,7 +17,9 @@
     "verify": "npm run test:all && npm run build && cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets",
     "updates:key": "node scripts/release.mjs key",
     "updates:bundle": "node scripts/release.mjs check && npm run verify && tauri build --bundles nsis --config src-tauri/release.conf.json -- --locked && node scripts/release.mjs stage",
-    "bundle:windows": "npm run test:all && cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets && tauri build -- --locked"
+    "bundle:windows": "npm run test:all && cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets && tauri build -- --locked",
+    "security:check": "node scripts/security-check.mjs && node --experimental-strip-types --test tests/policy.test.mjs tests/security.test.mjs tests/updates.test.mjs tests/setup.test.mjs tests/quarantine.test.mjs",
+    "security:release": "npm run security:check && node scripts/security-check.mjs --release"
   },
   "dependencies": {
     "@tauri-apps/api": "^2",

@@ -12,7 +12,7 @@ export default function Sidebar() {
 
     return (
         <aside className={`flex shrink-0 flex-col border-r border-border bg-sidebar transition-[width] duration-200 ${collapsed ? "w-20" : "w-56"}`}>
-            <div className="flex h-20 items-center gap-3 px-6">
+            {import.meta.env.VITE_SOAP_SUITE !== "1" && <div className="flex h-20 items-center gap-3 px-6">
                 <img src="/soap-dispenser.png" alt="" width={30} height={30} className="shrink-0 object-contain" draggable={false} />
 
                 {!collapsed && (
@@ -20,7 +20,7 @@ export default function Sidebar() {
                         Soap <span className="text-sm font-medium text-accent">Shield</span>
                     </span>
                 )}
-            </div>
+            </div>}
 
             <nav aria-label="Main" className="flex min-h-0 overflow-y-auto flex-1 flex-col gap-1.5 px-3 pt-5">
                 {NAVIGATION.map(({ id, label, icon: Icon }) => {
