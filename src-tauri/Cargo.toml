@@ -13,6 +13,9 @@ edition = "2024"
 name = "soap_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
+[features]
+combined = ["dep:trash", "windows-sys/Win32_System_Diagnostics_ToolHelp"]
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
@@ -43,6 +46,7 @@ panic = "abort"
 strip = true
 
 [target.'cfg(windows)'.dependencies]
+trash = { version = "5.4", optional = true }
 tauri-plugin-single-instance = "2"
 windows = { version = "=0.62.2", features = ["Data_Xml_Dom", "UI_Notifications"] }
 winreg = "0.56"
