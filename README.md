@@ -9,49 +9,23 @@ This template should help get you started developing with Tauri, React and Types
 
 
 
+Tech:
 
-Technology	Purpose
-Rust	Core antivirus engine, filesystem operations and performance
-Tauri	Native Windows desktop application
-React	User interface
-TypeScript	Type safety and frontend logic
-Tailwind CSS	Styling
-Zustand	Application state management
-Lucide React	Interface icons
-ClamAV	Existing open-source malware detection engine
-YARA-X	Rule-based malware detection
-SQLite	Scan history, settings and quarantine metadata
-Rayon	Parallel file processing
-Tokio	Asynchronous background operations
-Windows API	Native Windows integration
-SHA-256	File hashing and known malware identification
+Rust:	Core antivirus engine, filesystem operations and performance
+Tauri:	Native Windows desktop application
+React	
+TypeScript
+Tailwind CSS
+Zustand: state management
+ClamAV:	Existing open-source malware detection engine
+YARA-X:	Rule-based malware detection
+SQLite:	Scan history, settings and quarantine metadata
+Rayon:	Parallel file processing
+Tokio:	Asynchronous background operations
+Windows API:	Native Windows integration
+SHA-256:	File hashing and known malware identification
 
-6. Recommended Rust libraries
-Library	Purpose
-walkdir	Recursive directory scanning
-rayon	Multithreaded processing
-tokio	Asynchronous operations
-sha2	SHA-256 hashing
-rusqlite	SQLite database
-serde	Data serialisation
-notify	Filesystem change monitoring
-windows	Windows API access
-yara-x	Malware detection rules
-reqwest	Downloading definition updates
-tracing	Application logging
-thiserror	Error handling
-uuid	Unique quarantine identifiers
 
-8. How difficult would it be?
-Application scope	Difficulty
-Basic file scanner	3/10
-Known malware hash scanner	4/10
-ClamAV-powered antivirus	5/10
-Multi-engine malware scanner	6/10
-Quarantine and restoration system	6/10
-Real-time antivirus	8/10
-Kernel-level protection	10/10
-Commercial antivirus competitor	10/10
 
 
 
@@ -114,18 +88,18 @@ npm run verify will run:
 
 Further Developments:
 
-Archive scanning:	Inspect ZIP, RAR and 7z archives with extraction safety limits.
-Detection improvements:	Improve YARA rules, detection classifications and false-positive handling.
-Quarantine improvements:	Add integrity verification, bulk actions, recovery checks and retention settings.
-Scan exclusions:	Exclude specific files, folders and extensions from scans.
-Adaptive resource management:	Automatically adjust scanner concurrency according to available system resources.
-Interactive scan reports:	Charts, detection breakdowns, searchable results and PDF/JSON/CSV exports.
-Notifications:	Native Windows notifications for scan completion, detections and definition updates.
-Scheduled scans:	Daily, weekly and monthly automatic scans.
+~~Archive scanning:	Inspect ZIP, RAR and 7z archives with extraction safety limits.~~
+~~Detection improvements:	Improve YARA rules, detection classifications and false-positive handling.~~
+~~Quarantine improvements:	Add integrity verification, bulk actions, recovery checks and retention settings.~~
+~~Scan exclusions:	Exclude specific files, folders and extensions from scans.~~
+~~Adaptive resource management:	Automatically adjust scanner concurrency according to available system resources.~~
+~~Interactive scan reports:	Charts, detection breakdowns, searchable results and PDF/JSON/CSV exports.~~
+~~Notifications:	Native Windows notifications for scan completion, detections and definition updates.~~
+~~Scheduled scans:	Daily, weekly and monthly automatic scans.~~
 Application updater:	Signed application updates through GitHub Releases.
 ClamAV distribution:	Simplify engine installation, setup and definition maintenance.
 Security audit:	Review Tauri permissions, filesystem operations, quarantine handling and dependencies.
-Incremental scanning;:	Skip previously scanned, unchanged files while invalidating cached results when definitions change.
+~~Incremental scanning;:	Skip previously scanned, unchanged files while invalidating cached results when definitions change.~~
 
 
 
