@@ -1,5 +1,6 @@
 // src/components/layout/StatusBar.tsx
 
+import { version } from "../../../src-tauri/tauri.conf.json";
 import { Database, Circle, LoaderCircle, Pause, Gauge, Clock } from "lucide-react";
 import useScanStore from "../../store/useScanStore";
 import { formatTime } from "../../utils/formatTime";
@@ -48,11 +49,11 @@ export default function StatusBar() {
 
                 <span className="flex items-center gap-2">
                     <Database size={13} />
-                    2 local hashes
+                    Local scanner
                 </span>
             </div>
 
-            <span>Soap v0.1.0</span>
+            <span>Soap v{version}</span>
         </footer>
     );
 }

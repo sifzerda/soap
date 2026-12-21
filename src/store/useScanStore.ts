@@ -1,3 +1,5 @@
+import { notify, useNotifications } from "./notifications";
+import { scanNotice } from "../utils/notifications";
 import { isScanActive, scanOrigin } from "../utils/scanState";
 import useYaraStore from "./useYaraStore";
 import useEngine from "./useEngine";
@@ -8,6 +10,7 @@ import { create } from "zustand";
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 
+import { useCachedResults } from "../utils/scanCache";
 import useExclusions from "./useExclusions";
 import useSettingsStore from "./useSettingsStore";
 
@@ -30,7 +33,7 @@ interface ScanState {
     completedAt: number | null;
 
     chooseFolder: () => Promise<void>;
-    startScan: (type: ScanType, schedule?: { path: string; explorer?: boolean }) => Promise<void>;
+    startScan: (type: ScanType, schedule?: { path: string; explorer?: boolean }, forceFresh?: boolean) => Promise<void>;
     pauseScan: () => Promise<void>;
     resumeScan: () => Promise<void>;
     cancelScan: () => Promise<void>;
@@ -89,10 +92,10 @@ const useScanStore = create<ScanState>((set, get) => {
 
         /* -------------------- START SCAN -------------------- */
 
-        startScan: async (type, schedule) => {
+        startScan: async (type, schedule, forceFresh = false) => {
             const { status } = get();
             const customPath = schedule ? schedule.path : get().customPath;
-            const { performance, maxFileSizeMb, enableClamAV } = useSettingsStore.getState();
+            const { performance, maxFileSizeMb, enableClamAV, incremental } = useSettingsStore.getState();
             const yara = useYaraStore.getState();
 
             if (isScanActive(status)) return;
@@ -135,6 +138,7 @@ const useScanStore = create<ScanState>((set, get) => {
             try {
                 const result = await invoke<ScanResult>("start_scan", {
                     options: {
+                        incremental: useCachedResults(incremental, forceFresh, schedule?.explorer),
                         exclusions: useExclusions.getState().rules,
                         scanType: type,
                         origin: scanOrigin(schedule),
@@ -163,6 +167,7 @@ const useScanStore = create<ScanState>((set, get) => {
                         ? `Scan finished, but history could not be saved. ${result.historyError}`
                         : null,
                 });
+                notify(scanNotice(useNotifications.getState(), result.progress));
             } catch (error) {
                 if (id !== scanId) return;
 

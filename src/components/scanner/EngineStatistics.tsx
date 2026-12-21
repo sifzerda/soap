@@ -1,3 +1,5 @@
+import { missingVerdicts } from "../../utils/scanCache";
+import { formatBytes } from "../../utils/formatBytes";
 import ArchiveCoverage from "./ArchiveCoverage";
 import type { DetectionStats } from "../../types/scanner";
 
@@ -6,7 +8,8 @@ export default function EngineStatistics({ detection }: { detection: DetectionSt
     const engine = detection.clamav;
     if (!engine) return null;
 
-    const missed = Math.max(0, detection.hashed - engine.scanned);
+    const cache = detection.cache;
+    const missed = missingVerdicts(detection.hashed, engine.scanned, engine.enabled ? cache?.hits : 0);
     const warning = engine.enabled && (!engine.available || missed > 0 || engine.limited > 0 || engine.errors > 0);
     const label = !engine.enabled ? "Disabled" : engine.available ? "Enabled" : "Unavailable";
     const metrics = [
@@ -29,9 +32,14 @@ export default function EngineStatistics({ detection }: { detection: DetectionSt
                     </div>
                 ))}
             </dl>
+            {cache && <div className="mt-4 space-y-1 border-t border-border pt-3 text-sm">
+                <strong>{cache.status || "Scan cache"}</strong>
+                <p>{cache.hits.toLocaleString()} reused · {formatBytes(cache.bytes)} rehashed for reuse · {cache.stored.toLocaleString()} saved</p>
+                {cache.hits > 0 && <p className="text-xs text-muted">Reused results are included in hashed files and excluded from fresh engine counts.</p>}
+            </div>}
             {warning && (
                 <div className="mt-4 break-words text-sm text-amber-400">
-                    <p>Incomplete ClamAV coverage. Hashed files without a verdict: {missed.toLocaleString()}.</p>
+                    <p>Incomplete ClamAV coverage. Hashed files without a live or reused verdict · {missed.toLocaleString()}.</p>
                     {engine.lastError && <p className="selectable mt-1">{engine.lastError}</p>}
                 </div>
             )}

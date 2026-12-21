@@ -2,6 +2,7 @@ use crate::error::{AppError, AppResult, blocking, maintenance};
 pub(crate) mod client;
 pub(crate) mod lifecycle;
 mod models;
+pub(crate) mod setup;
 pub(crate) mod stream;
 pub(crate) mod updates;
 
@@ -98,4 +99,26 @@ pub async fn verify_definitions() -> AppResult<String> {
         updates::fingerprint(&updates::root().map_err(AppError::ClamAv)?).map_err(AppError::ClamAv)
     })
     .await
+}
+
+#[tauri::command]
+pub async fn inspect_clamav_setup() -> AppResult<setup::Setup> {
+    blocking(|| {
+        let root = updates::root().map_err(AppError::ClamAv)?;
+        Ok(setup::inspect(&root))
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn prepare_clamav(repair: bool) -> AppResult<Vec<String>> {
+    blocking(move || {
+        let _lock = maintenance("Finish the current scan, update or engine action first.")?;
+        if lifecycle::snapshot() != (None, false) || client::connect().is_ok() {
+            return Err(AppError::Invalid("Stop the engine before changing local configuration."));
+        }
+        let root = updates::root().map_err(AppError::ClamAv)?;
+        if repair { setup::repair(&root) } else { setup::prepare(&root) }
+            .map_err(AppError::from)
+    }).await
 }

@@ -37,6 +37,7 @@ fn run(
         false,
         rules,
         &Default::default(),
+        None,
     )
     .unwrap()
 }
@@ -55,6 +56,7 @@ fn all_worker_counts_drain_the_last_partial_queue() {
         .set_len(1048577)
         .unwrap();
     for mode in [
+        PerformanceMode::Adaptive,
         PerformanceMode::Low,
         PerformanceMode::Balanced,
         PerformanceMode::High,
@@ -139,7 +141,7 @@ fn exclusions_prune_subtrees_before_hashing_and_cover_direct_targets() {
     ]).unwrap();
     let check = |path| scan(
         vec![path], &AtomicU8::new(1), Channel::new(|_| Ok(())),
-        PerformanceMode::Balanced, 1, false, None, &exclusions,
+        PerformanceMode::Balanced, 1, false, None, &exclusions, None,
     ).unwrap();
     let result = check(root.0.clone());
     assert_eq!((result.files, result.detection.hashed, result.total_bytes), (1, 1, 3));

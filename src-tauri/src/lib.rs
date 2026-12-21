@@ -6,8 +6,10 @@ mod detection;
 mod diagnostics;
 mod error;
 mod explorer;
+mod notifications;
 mod quarantine;
 mod scanner;
+mod updates;
 
 use scanner::{ScannerState, cancel_scan, pause_scan, resume_scan, start_scan};
 
@@ -54,6 +56,7 @@ pub fn run() {
     #[cfg(windows)]
     let builder = builder.on_window_event(background::window_event);
     builder
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
         .manage(ScannerState::default())
         .manage(database::Database::default())
@@ -69,6 +72,9 @@ pub fn run() {
             quarantine::restore_file,
             quarantine::remove_quarantined,
             quarantine::removal_history,
+            detection::cache::scan_cache,
+            notifications::send_notice,
+            updates::soap_update,
             start_scan,
             pause_scan,
             resume_scan,
@@ -76,6 +82,8 @@ pub fn run() {
             get_scan_history,
             get_scan_report,
             get_clamav_status,
+            clamav::inspect_clamav_setup,
+            clamav::prepare_clamav,
             control_engine,
             set_engine_idle,
             definition_status,

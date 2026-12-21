@@ -22,7 +22,7 @@ export default function Sidebar() {
                 )}
             </div>
 
-            <nav className="flex flex-1 flex-col gap-1.5 px-3 pt-5">
+            <nav aria-label="Main" className="flex min-h-0 overflow-y-auto flex-1 flex-col gap-1.5 px-3 pt-5">
                 {NAVIGATION.map(({ id, label, icon: Icon }) => {
                     const active = activePage === id;
 
@@ -33,11 +33,11 @@ export default function Sidebar() {
                             aria-label={label}
                             aria-current={active ? "page" : undefined}
                             onClick={() => setActivePage(id)}
-                            className={`flex h-11 items-center gap-3 rounded-lg px-4 text-sm font-medium ${
+                            className={`flex h-11 shrink-0 items-center gap-3 rounded-lg px-4 text-sm font-medium ${
                                 collapsed ? "justify-center" : ""
                             } ${
                                 active
-                                    ? "bg-accent/10 text-accent"
+                                    ? "bg-accent/10 text-accent ring-1 ring-inset ring-accent/20"
                                     : "text-muted hover:bg-hover hover:text-heading"
                             }`}
                         >

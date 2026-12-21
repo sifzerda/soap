@@ -1,3 +1,5 @@
+import { notify, useNotifications } from "./notifications";
+import { definitionNotice } from "../utils/notifications";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { Channel, invoke } from "@tauri-apps/api/core";
@@ -91,6 +93,7 @@ const useDefinitions = create<State>()(persist((set, get) => ({
                 lastChange: result.changed ? now : get().lastChange,
                 message: (result.changed ? "Daily version changed. " : "Daily version unchanged. ") + result.message,
             });
+            notify(definitionNotice(useNotifications.getState(), result.changed));
         } catch (error) {
             const now = Date.now();
             const failures = get().failures + 1;

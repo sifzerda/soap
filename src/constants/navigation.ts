@@ -16,7 +16,7 @@ export const NAVIGATION: NavigationItem[] = [
         id: "dashboard",
         label: "Dashboard",
         icon: LayoutDashboard,
-        description: "Overview of your system security.",
+        description: "Scan activity and shortcuts.",
     },
     {
         id: "scan",

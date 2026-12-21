@@ -143,7 +143,7 @@ export default function ClamAVSettings() {
                 </span>
                 <input type="checkbox" className="size-5 accent-cyan-400" checked={enabled} onChange={(event) => toggle(event.target.checked)} />
             </label>
-            {enabled && manual && !running && !loading && <p className="mt-3 text-sm text-amber-400">Only hash matching will run while ClamAV is unavailable.</p>}
+            {enabled && manual && !running && !loading && <p className="mt-3 text-sm text-amber-400">ClamAV checks are unavailable until you start the engine.</p>}
         </Panel>
     );
 }

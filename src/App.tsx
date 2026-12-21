@@ -49,7 +49,7 @@ export default function App() {
             <div className="flex min-w-0 flex-1 flex-col">
                 <Header />
 
-                <main className="min-h-0 flex-1 overflow-y-auto p-8">
+                <main key={activePage} className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
                     <ActivePage />
                 </main>
 

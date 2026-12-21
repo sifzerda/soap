@@ -22,6 +22,7 @@ use tauri::ipc::Channel;
 
 use super::{
     CANCELLED, PAUSED,
+    resources::Controller,
     models::{PerformanceMode, ScanError, ScanProgress},
 };
 
@@ -111,6 +112,7 @@ fn update_statistics(progress: &mut ScanProgress, start: Instant, paused_time: D
 
 fn send_progress(progress: &ScanProgress, channel: &Channel<ScanProgress>) -> Result<(), String> {
     let snapshot = ScanProgress {
+        resources: progress.resources,
         files: progress.files,
         directories: progress.directories,
         skipped: progress.skipped,
@@ -125,6 +127,7 @@ fn send_progress(progress: &ScanProgress, channel: &Channel<ScanProgress>) -> Re
         error_details: Vec::new(),
 
         detection: DetectionStats {
+            cache: progress.detection.cache.clone(),
             archives: progress.detection.archives.snapshot(),
             hashed: progress.detection.hashed,
             bytes_hashed: progress.detection.bytes_hashed,
@@ -147,6 +150,7 @@ type Completed = (PathBuf, io::Result<HashResult>);
 // Only the coordinator updates counts and emits snapshots. Workers own their
 // read buffers, ClamAV sessions and YARA-X scanners for the entire scan.
 struct Coordinator<'a> {
+    controller: Controller,
     state: &'a AtomicU8,
     enabled: &'a AtomicBool,
     progress: ScanProgress,
@@ -164,13 +168,17 @@ struct Coordinator<'a> {
 
 impl Coordinator<'_> {
     fn running(&mut self) -> bool {
+        let before = self.paused;
         if !check_control(self.state, &mut self.paused) {
             self.progress.cancelled = true;
         }
+        if before != self.paused { self.controller.resumed(); }
         !self.progress.cancelled
     }
 
     fn publish(&mut self) -> Result<(), String> {
+        self.controller.refresh();
+        self.progress.resources = self.controller.stats;
         update_statistics(&mut self.progress, self.start, self.paused);
         send_progress(&self.progress, &self.channel)?;
         self.last_update = Instant::now();
@@ -178,8 +186,6 @@ impl Coordinator<'_> {
     }
 
     fn submit(&mut self, path: PathBuf, size: u64) -> Result<(), String> {
-        self.progress.files += 1;
-        self.progress.total_bytes = self.progress.total_bytes.saturating_add(size);
         let due = self.last_update.elapsed() >= UPDATE_INTERVAL;
         if due || (self.inflight == 0 && size <= self.max_bytes) {
             self.progress.current_file = path.to_string_lossy().into_owned();
@@ -187,6 +193,16 @@ impl Coordinator<'_> {
         if due {
             self.publish()?;
         }
+        // In adaptive mode limit outstanding work before submitting the next file.
+        // Downshifts drain older work without cancelling or replaying it.
+        if self.controller.adaptive && size <= self.max_bytes {
+            while self.inflight >= self.controller.stats.worker_limit {
+                self.collect_one()?;
+                if !self.running() { return Ok(()); }
+            }
+        }
+        self.progress.files += 1;
+        self.progress.total_bytes = self.progress.total_bytes.saturating_add(size);
         if size > self.max_bytes {
             self.progress.detection.archives.skipped(&path, "Above the Soap file size limit.");
             self.progress.detection.oversized += 1;
@@ -252,6 +268,13 @@ impl Coordinator<'_> {
                     self.streak = 0;
                 }
             }
+            Ok(HashResult::Cached { bytes }) => {
+                let stats = &mut self.progress.detection;
+                stats.hashed += 1;
+                stats.bytes_hashed += bytes;
+                stats.cache.hits += 1;
+                stats.cache.bytes += bytes;
+            }
             Ok(HashResult::Cancelled) => self.progress.cancelled = true,
             Ok(HashResult::Oversized) => {
                 self.progress.detection.archives.skipped(&path, "Above the Soap file size limit.");
@@ -314,7 +337,11 @@ impl Coordinator<'_> {
                     return Ok(());
                 }
                 processed += 1;
-                throttle(mode, processed);
+                if self.controller.adaptive && self.controller.stats.worker_limit == 1 {
+                    throttle(&PerformanceMode::Low, processed);
+                } else {
+                    throttle(mode, processed);
+                }
                 let entry = match entry {
                     Ok(entry) => entry,
                     Err(e) => {
@@ -363,15 +390,14 @@ pub(super) fn scan(
     enable_clamav: bool,
     yara_source: Option<String>,
     exclusions: &super::exclusions::Exclusions,
+    cache: Option<&crate::detection::cache::Cache>,
 ) -> Result<ScanProgress, String> {
     let start = Instant::now();
     let mut progress = ScanProgress::default();
-    let workers = match performance {
-        _ if matches!(targets.as_slice(), [target] if target.is_file()) => 1,
-        PerformanceMode::Low => 1,
-        PerformanceMode::Balanced => 2,
-        PerformanceMode::High => 4,
-    };
+    let single = matches!(targets.as_slice(), [target] if target.is_file());
+    let controller = Controller::new(&performance, single);
+    let workers = controller.stats.ceiling;
+    progress.resources = controller.stats;
     let max_bytes = max_file_size_mb.clamp(1, 1024) * 1024 * 1024;
     progress.detection.clamav.enabled = enable_clamav;
 
@@ -435,11 +461,12 @@ pub(super) fn scan(
                             enabled.load(Ordering::Acquire),
                             &mut worker,
                             &mut session,
+                            cache,
                             running,
                         )
                     };
                     let outcome = match outcome {
-                        Ok(HashResult::Completed { bytes, .. }) if bytes != expected => {
+                        Ok(HashResult::Completed { bytes, .. } | HashResult::Cached { bytes }) if bytes != expected => {
                             Err(io::Error::other("File size changed while queued."))
                         }
                         other => other,
@@ -456,6 +483,7 @@ pub(super) fn scan(
 
         drop(completed);
         let mut run = Coordinator {
+            controller,
             state,
             enabled,
             progress,
@@ -482,6 +510,8 @@ pub(super) fn scan(
         }
         work?;
         run.progress.cancelled |= state.load(Ordering::Acquire) == CANCELLED;
+        run.controller.refresh();
+        run.progress.resources = run.controller.stats;
         update_statistics(&mut run.progress, run.start, run.paused);
         Ok(run.progress)
     })

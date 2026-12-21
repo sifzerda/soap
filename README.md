@@ -202,3 +202,114 @@ See Engine coverage in the current or saved report. Each candidate has one outer
 Run npm run verify. Use disposable, harmless samples. Scan a ZIP containing another ZIP, a RAR, a 7z and a renamed copy of a ZIP. Confirm header recognition and compare the saved report. Check a password-protected ZIP with archive alerts enabled. Repeat with ClamAV disabled and verify unchecked counts. Check pause, resume and cancel with a folder of test archives. The archive profile does not activate filesystem monitoring.
 
 ClamAV reference https://docs.clamav.net/manual/Development/libclamav.html
+
+## Stage 19 guided ClamAV setup
+
+ClamAV is a separate Windows installation. Soap does not package third-party executables or automatically download an installer. If both clamd.exe and freshclam.exe already exist under C:\Program Files\ClamAV, skip installation.
+
+1. In PowerShell run `npm run clamav:install` from the project folder. This invokes Windows Package Manager interactively for Cisco.ClamAV. If the package is unavailable, use the official Windows installer at https://www.clamav.net/downloads. The installed app also shows the direct WinGet command in Settings. Keep the default install directory.
+2. In Settings → ClamAV setup, choose Recheck. The checklist distinguishes a separately managed engine from the managed instance. An external engine can respond independently of the local installation. Control its lifecycle separately.
+3. With the local daemon stopped, choose Create missing files and folders. The managed location is %LOCALAPPDATA%\Soap\ClamAV. Defaults use a local-only TCP listener at 127.0.0.1 port 3310, the Stage 18 archive profile, a database directory, logs and the public FreshClam mirror. Existing files are preserved. Use an ordinary local filesystem with hard links such as NTFS. Linked setup directories are rejected.
+4. Choose Update definitions. This needs a network connection. Let FreshClam finish. If an update fails, inspect logs\freshclam.log and respect any indicated retry time. Use Virus definitions for update schedules and checksum checks. An age over 72 hours prompts a check and is not proof of database failure.
+5. Choose Start engine, then enable ClamAV for scans. Check the loaded daily version against the on-disk version. A mismatch after updating may require restarting the managed engine. Check logs\clamd.log if startup fails. Run a custom scan on harmless files and inspect engine coverage.
+
+### Repair and recovery
+
+Soap checks expected executable locations, folder and config presence, local listener settings, the managed database path, mirror presence and database headers. It does not validate every daemon option, installer authenticity or engine version. Back up private mirror and custom settings before repair. Files meeting the setup checks are preserved.
+
+Review repair → Back up and repair replaces invalid regular configuration files only, creates missing configuration and saves the original beside its replacement as clamd.conf.<id>.bak or freshclam.conf.<id>.bak. Changes are per file. If interrupted, inspect both configs and the backup folder before continuing. Repair does not erase definitions, quarantine or history. To revert, stop the engine and exit Soap. Copy the matching .bak file back to its original name, preserving the new file separately. Recheck before restarting. Reapply private mirror settings before any update.
+
+Run npm run verify on Windows. Test first-time setup, rechecking with valid custom settings, repair with a disposable configuration, definition updates and startup. Test an independently managed engine without stopping it. The Rust suite uses temporary fixtures, never your actual configuration.
+
+## Stage 20 incremental scanning
+
+**Opt in** under Settings → Incremental scanning. Manual and scheduled scans can reuse eligible no-match results. Scan without cache runs the selected scope with fresh checks, bypassing both cache reads and writes. Exclusions and size limits still apply. Explorer requests always bypass the cache.
+
+The first successful eligible scan populates a separate scan-cache.sqlite database beside soap.db. A cached candidate requires the same recorded path, file length and modification time. Soap reads all bytes, rechecks metadata, computes SHA-256 and checks the current built-in signature list before reusing the previous engine result. It does not rely on timestamps alone. A changed digest triggers fresh engine checks. Recognised ZIP, RAR and 7z archives, files over 8 MiB, errors, incomplete engine checks and matches are ineligible. Other container formats may still be eligible.
+
+The cache is limited to 100,000 entries and 24 hours from insertion. An eligible scan discards entries for other engine policies. The policy incorporates configured engine choices, local rule source, size limit, built-in detection code and, for managed ClamAV, engine version, configuration and installed definition fingerprints. External engines and unverifiable ClamAV configurations fall back to fresh checks. At least one eligible engine is required. Inspect the engine coverage panel for the fallback reason. Definition checks run at scan start. Avoid manually replacing the database or configuration while a scan is active.
+
+Hashed totals include rechecked bytes. Reused counts are separate from current engine verdicts. Reuse can reduce engine work, but hashing the definition files and reading the cache can add startup cost. No speedup is guaranteed. Results are stored locally as path/metadata fingerprints, file digests, policy fingerprints and timestamps. The database is not encrypted or protected from modification by the same Windows user. Disable reuse and clear the cache if local state is untrusted. Clearing it does not touch history, source files or quarantine.
+
+### Acceptance checks
+
+Run npm run verify. With managed ClamAV configured or YARA-X enabled alone, scan a small folder of harmless plain text files twice. Compare saved and reused counts. Change one file and rescan. Use Scan without cache to verify zero hits, then change the local rule source or update definitions and check the next incremental scan. Check a ZIP and a known test finding never contribute a hit. Verify Settings → Clear cache leaves history and quarantine intact.
+
+## Stage 21 adaptive resource management
+
+Select Adaptive on Scan or under Settings → Scanner. Balanced remains the default. The selection applies from the next scan. Fixed Low, Balanced and High modes retain their previous limits of one, two and four workers. Direct single-file scans always use one.
+
+Adaptive mode keeps a pool of up to four workers, bounded by available parallelism. The coordinator limits the number of outstanding files. Already dispatched files finish normally when the target drops. No filesystem watcher, system service or background sampler is added.
+
+Windows system CPU and RAM readings are sampled during progress updates at least one second apart. These are system load readings, not per-process measurements or hard CPU/RAM quotas. CPU requires two samples. Short scans can show a dash. Saved reports contain the last readings, selected limit, ceiling and number of adjustments. Old reports remain readable.
+
+- Start at up to two workers, or one if memory load is at least 85%.
+- Reduce to one at 90% CPU or 85% memory. At 75% CPU or 78% memory, reduce the limit by one per sample.
+- Allow one more worker after three consecutive readings at or below 55% CPU and 69% memory. Otherwise hold the limit. Missing readings prevent increases.
+- At one worker, use the existing low-mode traversal throttle. Resume resets the CPU baseline.
+
+Stage 21 also removes the nested conditional reported by Clippy during ClamAV configuration validation. A second DatabaseDirectory remains invalid.
+
+### Windows acceptance checks
+
+Run npm run verify. Choose Adaptive, use the same harmless folder and cache settings for each test, and watch worker limits during a longer scan. Exercise pause, resume and cancellation. Compare completed file and detection totals with Balanced, open the saved report and check that the last sample is visible. Measure throughput on your PC before choosing a preferred mode.
+
+## Stage 22 — Interactive reports
+
+History charts cover the current page of up to 25 scans. Select a bar to open a report. Compare scans lets you search other pages. Check the scope and scan settings before interpreting differences.
+
+JSON, CSV and print include the complete saved results even when filters hide findings. Review exports for sensitive file paths before sharing. For PDF, choose Microsoft Print to PDF in the Windows print dialog.
+
+The cache count now uses SQLite's signed 64-bit integer type. No database migration is needed.
+
+### Windows checks
+
+Run npm run verify, then npm run tauri dev. Open a historical scan and a new scan. Switch chart metrics, compare the scans, filter findings and check that exports still contain every saved finding. Check a multi-page print preview for long paths and confirm that closing it restores the report.
+
+## Stage 23 — Windows notifications
+
+In Settings, choose which alerts to receive. All are initially off. Use Send test notification to request a single alert without changing preferences. Only fixed messages are used. No file paths, signatures or raw error messages are sent.
+
+A scan sends at most one alert when it returns. Findings take priority over ordinary completion. Cancelled scans can report findings but never ordinary completion. A successful daily definition version change can trigger an alert whether checked manually or automatically.
+
+Run npm run verify and npm run bundle:windows. Install the build and use its Start menu shortcut. Check test delivery with Windows notifications enabled. Check that selected preferences persist after restart, a completed scan produces one alert, cancellation without findings is silent and unchanged definition checks are silent. A successful request does not guarantee that Windows displays a banner.
+
+## Stage 24 — Signed application updates for Windows x64
+
+This stage assumes a public sifzerda/soap repository and x64 NSIS installations. The Settings panel checks manually. It rechecks the requested version, downloads with progress, and uses Tauri's signature verification before installation. Installation can close Soap. Finish scans and maintenance first. A missing latest.json can cause an HTTP error before the first release.
+
+### One-time setup
+
+Run these commands in PowerShell from the project root. Cargo needs to resolve the new updater plugin once. Review and commit Cargo.lock. If you already have an updater signing key, reuse its public file and skip generation. Never replace an existing private key.
+
+```powershell
+cargo check --manifest-path src-tauri/Cargo.toml
+npm run verify
+New-Item -ItemType Directory -Force "$HOME\.tauri" | Out-Null
+npm run tauri -- signer generate -w "$HOME\.tauri\soap.key"
+npm run updates:key -- "$HOME\.tauri\soap.key.pub"
+```
+
+Set a password when prompted. Back up the private key and password securely outside Git. Only the public key belongs in tauri.conf.json. Keep it for subsequent versions. Loss of the signing key can require manual reinstall. Build and install this first configured version manually. Older builds cannot self-update.
+
+### Build each signed release
+
+Choose a new stable version, for example 0.1.1 after 0.1.0. Keep src-tauri/tauri.conf.json, src-tauri/Cargo.toml and package.json aligned. Update package-lock.json with npm install --package-lock-only --ignore-scripts and refresh Cargo.lock with cargo check --manifest-path src-tauri/Cargo.toml after a version change.
+
+```powershell
+$credential = Read-Host "Signing password" -AsSecureString
+try {
+    $env:TAURI_SIGNING_PRIVATE_KEY = "$HOME\.tauri\soap.key"
+    $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = [System.Net.NetworkCredential]::new("", $credential).Password
+    npm run updates:bundle
+} finally {
+    Remove-Item Env:TAURI_SIGNING_PRIVATE_KEY, Env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD -ErrorAction SilentlyContinue
+    $credential.Dispose()
+}
+```
+
+Only after a successful build, attach both files from dist/releases/vVERSION to a GitHub release tagged vVERSION. Use the exact names Soap-x64-setup.exe and latest.json. Publish as latest when ready. No publishing is automated. The signature is embedded in latest.json. Tauri update signatures are separate from Windows Authenticode publisher signing.
+
+### Windows smoke test
+
+Install the earlier configured build. Check Settings → Soap updates against a newer release signed by the same key. Confirm the displayed version and click Download and install. Reopen Soap and check again. Verify no newer release is offered. Confirm that active scans disable installation. Use a separate test repository for negative signature tests, never a production release.

@@ -1,6 +1,16 @@
 // src/types/scanner.ts
 
-export type PerformanceMode = "low" | "balanced" | "high";
+export type PerformanceMode = "low" | "balanced" | "high" | "adaptive";
+
+export interface ResourceStats {
+    mode: string;
+    workerLimit: number;
+    ceiling: number;
+    cpu: number | null;
+    memory: number | null;
+    adjustments: number;
+    reason: string;
+}
 type DetectionCategory = "malware" | "test";
 
 export interface ScanError {
@@ -34,6 +44,7 @@ export interface ArchiveStats {
 }
 
 export interface DetectionStats {
+    cache?: { hits: number; bytes: number; stored: number; status: string };
     archives?: ArchiveStats;
     yara?: YaraStats;
     clamav?: ClamStats;
@@ -47,6 +58,7 @@ export interface DetectionStats {
 }
 
 export interface ScanProgress {
+    resources?: ResourceStats;
     files: number;
     directories: number;
     skipped: number;

@@ -175,3 +175,22 @@ test("scan requests have one origin even for an empty scheduled path", () => {
     assert.equal(scanOrigin({ path: "" }), "scheduled");
     assert.equal(scanOrigin({ path: "C:\\Demo", explorer: true }), "explorer");
 });
+
+import { dashboardState, matchesSetting } from "../src/utils/dashboard.ts";
+
+test("dashboard returns to the active scan and distinguishes pauses", () => {
+    assert.equal(dashboardState("scanning", 2, 0)[1], "View progress");
+    assert.equal(dashboardState("paused", 0, 0)[1], "View controls");
+    assert.equal(dashboardState("idle", 0, 0)[1], "Set up quick scan");
+});
+test("dashboard preserves failure, cancellation and partial results", () => {
+    assert.equal(dashboardState("failed", 0, 0)[0], "Scan failed");
+    assert.equal(dashboardState("cancelled", 1, 1)[0], "Scan cancelled");
+    assert.equal(dashboardState("completed", 0, 1)[0], "Completed with errors");
+    assert.equal(dashboardState("completed", 1, 1)[0], "Findings to review");
+});
+test("settings search requires every term regardless of order and case", () => {
+    assert.ok(matchesSetting("  daily  SCAN ", "Scanning schedule daily"));
+    assert.ok(!matchesSetting("daily yara", "Scanning schedule daily"));
+    assert.ok(matchesSetting("", "General"));
+});

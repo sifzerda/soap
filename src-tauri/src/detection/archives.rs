@@ -23,7 +23,7 @@ pub fn header(data: &[u8]) -> Option<Format> {
     }
 }
 
-fn named(path: &Path) -> Option<Format> {
+pub(super) fn named(path: &Path) -> Option<Format> {
     match path.extension()?.to_str()? {
         ext if ext.eq_ignore_ascii_case("zip") => Some(Format::Zip),
         ext if ext.eq_ignore_ascii_case("rar") => Some(Format::Rar),

@@ -1,3 +1,4 @@
+import ResourceStats from "./ResourceStats";
 import EngineStatistics from "./EngineStatistics";
 import { memo } from "react";
 import useClamAVStore from "../../store/useClamAVStore";
@@ -138,6 +139,7 @@ const Statistic = memo(function Statistic({ label, value, icon: Icon, format }: 
 });
 
 const ScanDetails = memo(function ScanDetails({ running, failed }: { running: boolean; failed: boolean }) {
+    const scanStatus = useScanStore((state) => state.status);
     const progress = useScanStore((state) => state.progress);
     const startedAt = useScanStore((state) => state.startedAt);
     const completedAt = useScanStore((state) => state.completedAt);
@@ -188,6 +190,7 @@ const ScanDetails = memo(function ScanDetails({ running, failed }: { running: bo
                 </div>
             )}
 
+            <ResourceStats stats={progress.resources} live={running && scanStatus === "scanning"} />
             <EngineStatistics detection={progress.detection} />
             {!running && (
                 <>

@@ -30,7 +30,8 @@ rusqlite = { version = "0.44.0", features = ["bundled"] }
 uuid = { version = "1.29.3", features = ["v4", "serde"] }
 dirs = "7.0.0"
 tauri-plugin-dialog = "2"
-windows-sys = { version = "0.101.0", features = ["Win32_Storage_FileSystem", "Win32_System_Com", "Win32_UI_Shell_Common"] }
+tauri-plugin-updater = "2"
+windows-sys = { version = "0.101.0", features = ["Win32_Storage_FileSystem", "Win32_System_Com", "Win32_UI_Shell_Common", "Win32_System_Threading", "Win32_System_SystemInformation", "Win32_Foundation"] }
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
@@ -43,6 +44,7 @@ strip = true
 
 [target.'cfg(windows)'.dependencies]
 tauri-plugin-single-instance = "2"
+windows = { version = "=0.62.2", features = ["Data_Xml_Dom", "UI_Notifications"] }
 winreg = "0.56"
 tauri = { version = "2", features = ["tray-icon"] }
 auto-launch = "0.6.1"

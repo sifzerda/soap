@@ -23,6 +23,7 @@ fn file_target_never_scans_siblings_and_respects_limits() {
             false,
             None,
             &Default::default(),
+            None,
         )
         .unwrap()
     };

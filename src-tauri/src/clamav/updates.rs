@@ -8,7 +8,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-const EXE: &str = r"C:\Program Files\ClamAV\freshclam.exe";
+pub(super) const EXE: &str = r"C:\Program Files\ClamAV\freshclam.exe";
 
 #[derive(Default, Serialize, Debug)]
 #[serde(rename_all = "camelCase")]
@@ -25,7 +25,7 @@ pub struct Definitions {
 #[derive(Debug, Serialize)]
 pub struct Database {
     name: String,
-    file: String,
+    pub(crate) file: String,
     version: u64,
     built: u64,
     signatures: u32,
