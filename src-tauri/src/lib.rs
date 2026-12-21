@@ -92,6 +92,9 @@ pub fn run() {
         ])
         .setup(|_app| {
             use tauri::Manager;
+            if let Some(window) = _app.get_webview_window("main") {
+                window.set_title("Soap Shield")?;
+            }
             if let Ok(dir) = _app.path().app_log_dir() {
                 diagnostics::init(dir);
             }

@@ -67,3 +67,17 @@ fn optional_pdf_review_rules_require_a_header_and_paired_markers() {
         assert!(matches!(worker.finish(), Verdict::Checked(names) if names == expected));
     }
 }
+
+#[test]
+fn small_files_release_large_buffers_without_losing_matches() {
+    let (rules, _) = compile("").unwrap();
+    let mut worker = Worker::new(Some(&rules));
+    worker.begin(LIMIT as u64);
+    for _ in 0..31 { worker.begin(8); }
+    assert!(worker.data.capacity() >= LIMIT);
+    let marker = b"SOAP-YARAX-SAFE-TEST-2026";
+    worker.begin(marker.len() as u64);
+    assert!(worker.data.capacity() <= 64 * 1024);
+    worker.push(marker);
+    assert!(matches!(worker.finish(), Verdict::Checked(names) if names == ["Soap_Demo"]));
+}

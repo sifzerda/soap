@@ -1,9 +1,15 @@
+import { memo } from "react";
 import type { ResourceStats as Stats } from "../../types/scanner";
 import { resourceMetrics } from "../../utils/resources";
 
 export default function ResourceStats({ stats, live = false }: { stats?: Stats; live?: boolean }) {
+    return stats ? <Readings {...stats} live={live} /> : null;
+}
+
+// IPC creates a new stats object for each message. Compare the individual readings.
+const Readings = memo(function Readings({ live, ...stats }: Stats & { live: boolean }) {
     const values = resourceMetrics(stats);
-    if (!stats || !values.length) return null;
+    if (!values.length) return null;
     return <section className="mt-5 space-y-3 rounded-xl border border-border bg-background p-4 text-sm">
         <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-semibold">{stats.mode} · {live ? "Current load" : "Last sample"}</h3>
@@ -17,4 +23,4 @@ export default function ResourceStats({ stats, live = false }: { stats?: Stats; 
         </dl>
         {stats.cpu == null && <p className="text-xs text-muted">CPU usage requires two valid readings.</p>}
     </section>;
-}
+});

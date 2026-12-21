@@ -20,9 +20,9 @@ export default function DetectionResults({ detection, scanId }: { detection: Det
     const { reviews, mark } = useReviews();
     const [limit, setLimit] = useState(25);
     const { records, groups } = useMemo(() => prepareFindings(detection.detections, detection.yara?.fingerprint), [detection.detections, detection.yara?.fingerprint]);
-    const results = useMemo(() => reviewedFindings(
-        filterFindings(records, query, kind, engine), severity, confidence, decision, reviews
-    ), [records, query, kind, engine, severity, confidence, decision, reviews]);
+    const matches = useMemo(() => filterFindings(records, query, kind, engine), [records, query, kind, engine]);
+    const results = useMemo(() => reviewedFindings(matches, severity, confidence, decision, reviews),
+        [matches, severity, confidence, decision, reviews]);
     const total = detection.malwareCount + detection.testCount;
 
     return (

@@ -113,8 +113,11 @@ impl Cache {
         let mut previous = HashMap::new();
 
         while let Some(row) = rows.next()? {
-            let id: Vec<u8> = row.get(0)?;
-            let digest: Vec<u8> = row.get(1)?;
+            use rusqlite::types::ValueRef::Blob;
+            // Borrow the SQLite row until the fixed-size keys have been copied.
+            let (Blob(id), Blob(digest)) = (row.get_ref(0)?, row.get_ref(1)?) else {
+                continue;
+            };
             if let (Ok(id), Ok(digest)) = (Key::try_from(id), Key::try_from(digest)) {
                 previous.insert(id, (digest, row.get::<_, i64>(2)? + DAY));
             }

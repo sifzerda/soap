@@ -1,0 +1,1 @@
+{"permission":[{"identifier":"spritz-ui","description":"Preview and recycle reviewed user files","commands":{"allow":["preview_cleanup", "recycle_selected", "bin_summary", "browser_caches"]}}]}

@@ -17,7 +17,7 @@ export default function Sidebar() {
 
                 {!collapsed && (
                     <span className="text-2xl font-semibold tracking-tight">
-                        Soap
+                        Soap <span className="text-sm font-medium text-accent">Shield</span>
                     </span>
                 )}
             </div>

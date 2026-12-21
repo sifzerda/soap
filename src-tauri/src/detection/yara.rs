@@ -96,6 +96,7 @@ pub struct Worker<'a> {
     scanner: Option<Scanner<'a>>,
     data: Vec<u8>,
     eligible: bool,
+    small_run: u8,
 }
 impl<'a> Worker<'a> {
     pub fn new(rules: Option<&'a Rules>) -> Self {
@@ -108,10 +109,21 @@ impl<'a> Worker<'a> {
             scanner,
             data: Vec::new(),
             eligible: false,
+            small_run: 0,
         }
     }
     pub fn begin(&mut self, size: u64) {
         self.data.clear();
+        // Keep capacity for bursts of large files, release it after sustained small reads.
+        if self.data.capacity() > 1024 * 1024 && size <= 64 * 1024 {
+            self.small_run += 1;
+            if self.small_run == 32 {
+                self.data = Vec::with_capacity(64 * 1024);
+                self.small_run = 0;
+            }
+        } else {
+            self.small_run = 0;
+        }
         self.eligible = self.scanner.is_some() && size <= LIMIT as u64;
         if self.eligible && size as usize > self.data.capacity() {
             // Amortise growth for folders containing progressively larger files.

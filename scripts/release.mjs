@@ -19,7 +19,7 @@ if (mode === "key") {
     const version = config.version;
     if (mode === "stage") {
         const dir = "src-tauri/target/release/bundle/nsis/";
-        const files = readdirSync(dir).filter(name => name.endsWith("_" + version + "_x64-setup.exe"));
+        const files = readdirSync(dir).filter(name => name === "Soap Shield_" + version + "_x64-setup.exe");
         if (files.length !== 1) throw Error("Expected one Windows x64 NSIS installer for " + version);
         const source = dir + files[0];
         const data = manifest(version, readFileSync(source + ".sig", "utf8"));

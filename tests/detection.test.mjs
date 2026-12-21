@@ -51,3 +51,13 @@ test("starter rules append without replacing drafts and reject overflow or dupli
     assert.throws(() => appendStarter(starterRules));
     assert.throws(() => appendStarter("é".repeat(32768)));
 });
+
+test("unfiltered review keeps the same array and preserves merged evidence", () => {
+    const inputs = [hit, local, {...hit, source:"ClamAV + YARA-X", name:"Win.Trojan.Sample / Local"}];
+    const {records} = prepareFindings(inputs, fp);
+    assert.equal(reviewedFindings(records, "", "", "", {}), records);
+    for (const row of records) {
+        assert.deepEqual(row.rating, assess(row.item));
+        assert.equal(row.key, reviewKey(row.item, fp));
+    }
+});

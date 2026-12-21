@@ -92,3 +92,17 @@ fn count_tracks_insert_and_clear() {
     db.execute("DELETE FROM clean_v1", []).unwrap();
     assert_eq!(entry_count(&db).unwrap(), 0_i64);
 }
+
+#[test]
+fn load_ignores_incomplete_cache_keys() {
+    let temp = Temp::new();
+    let cache = temp.cache([1; 32]);
+    cache.remember([2; 32], [3; 32]);
+    cache.save().unwrap();
+    let db = connect(&cache.db).unwrap();
+    db.execute("INSERT INTO clean_v1 VALUES (zeroblob(1), zeroblob(32), ?1, ?2)",
+        params![&cache.scope[..], timestamp()]).unwrap();
+    let loaded = temp.cache([1; 32]);
+    assert_eq!(loaded.previous.len(), 1);
+    assert_eq!(loaded.candidate(&[2; 32]), Some(&[3; 32]));
+}

@@ -1,0 +1,46 @@
+import { existsSync, mkdirSync, readFileSync, copyFileSync, readdirSync, statSync } from "node:fs";
+import { resolve, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { execFileSync } from "node:child_process";
+
+const root = fileURLToPath(new URL("../", import.meta.url));
+const spritz = join(root, "spritz");
+const out = join(root, "installer", "out");
+const cli = join(root, "node_modules/@tauri-apps/cli/tauri.js");
+const execute = (cwd, file, args) => execFileSync(file, args, { cwd, stdio:"inherit" });
+const tauri = (cwd, ...args) => execute(cwd, process.execPath, [cli, ...args]);
+const cargo = (cwd, ...args) => execute(cwd, "cargo", [...args, "--manifest-path", "src-tauri/Cargo.toml"]);
+const mode = process.argv[2];
+if (!["dev","verify","build"].includes(mode)) throw Error("Choose dev, verify or build.");
+if (mode === "dev") {
+    tauri(spritz, "dev");
+} else {
+    if (mode === "build" && (process.platform !== "win32" || process.arch !== "x64" ||
+        process.env.CARGO_TARGET_DIR || process.env.CARGO_BUILD_TARGET)) {
+        throw Error("Use native x64 Windows and the default Cargo output folders.");
+    }
+    execute(root, process.execPath, [join(root, "node_modules/typescript/bin/tsc"), "-p", "spritz"]);
+    execute(spritz, process.execPath, [join(root, "node_modules/vite/bin/vite.js"), "build"]);
+    if (!existsSync(join(spritz, "src-tauri/Cargo.lock"))) cargo(spritz, "generate-lockfile");
+    cargo(spritz, "test", "--locked");
+    cargo(spritz, "clippy", "--locked", "--all-targets");
+    if (mode === "build") {
+        mkdirSync(out, {recursive:true});
+        for (const [name, cwd] of [["Shield",root], ["Spritz",spritz]]) {
+            const version = JSON.parse(readFileSync(join(cwd,"src-tauri/tauri.conf.json"),"utf8")).version;
+            const started = Date.now();
+            tauri(cwd, "build", "--bundles", "nsis", "--", "--locked");
+            const dir = join(cwd,"src-tauri/target/release/bundle/nsis");
+            const files = readdirSync(dir).filter(file => file === "Soap "+name+"_"+version+"_x64-setup.exe");
+            if (files.length !== 1 || statSync(join(dir, files[0])).mtimeMs < started - 3000)
+                throw Error("Expected a freshly built x64 NSIS installer for " + name);
+            copyFileSync(join(dir,files[0]), join(out,name+"-setup.exe"));
+        }
+        const candidates = [process.env.MAKENSIS,
+            ...[process.env.LOCALAPPDATA,process.env.APPDATA].filter(Boolean).map(p => join(p,"tauri","NSIS","makensis.exe")),
+            ...[process.env["ProgramFiles(x86)"],process.env.ProgramFiles].filter(Boolean).map(p => join(p,"NSIS","makensis.exe"))];
+        const compiler = candidates.find(p => p && existsSync(p)) || "makensis.exe";
+        execute(resolve(root,"installer"), compiler, ["Suite.nsi"]);
+        console.log("Combined setup:", join(out,"Soap-Setup.exe"));
+    }
+}

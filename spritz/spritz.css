@@ -1,0 +1,10 @@
+@import "../src/App.css";
+@source "../src/pages/Cleanup.tsx";
+@source "../src/components/ui/Panel.tsx";
+@source "../src/components/settings/ExclusionSettings.tsx";
+@source "./main.tsx";
+
+@media screen {
+    :root { --color-accent: #5eead4; }
+}
+@source "./Browsers.tsx";

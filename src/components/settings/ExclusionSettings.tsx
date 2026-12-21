@@ -7,7 +7,7 @@ import Panel from "../ui/Panel";
 
 const button = "rounded-lg border border-border bg-background px-3 py-2 hover:text-accent disabled:opacity-50";
 
-export default function ExclusionSettings() {
+export default function ExclusionSettings({ cleanup = false }: { cleanup?: boolean }) {
     const { rules, add, remove } = useExclusions();
     const [ext, setExt] = useState("");
     const [error, setError] = useState("");
@@ -29,10 +29,10 @@ export default function ExclusionSettings() {
 
     return <Panel className="space-y-4 text-sm">
         <div className="flex items-center justify-between">
-            <h2 className="flex items-center gap-3 text-lg font-semibold"><FolderMinus className="text-accent" size={22}/>Scan exclusions</h2>
+            <h2 className="flex items-center gap-3 text-lg font-semibold"><FolderMinus className="text-accent" size={22}/>{cleanup ? "Cleanup exclusions" : "Scan exclusions"}</h2>
             <span className="text-xs tabular-nums text-muted">{rules.length} / {MAX_RULES}</span>
         </div>
-        <p className="text-muted">Excluded items receive no malware checks. Changes apply from the next scan, including scheduled and Explorer scans. Folder rules include all subfolders.</p>
+        <p className="text-muted">{cleanup ? "Spritz hides these items from future previews. Soap has independent exclusions." : "Excluded items receive no malware checks. Changes apply from the next scan, including scheduled and Explorer scans."} Folder rules include all subfolders.</p>
         <div className="flex flex-wrap gap-2">
             <button className={button} disabled={busy} onClick={() => void addEntry("file")}>Add file</button>
             <button className={button} disabled={busy} onClick={() => void addEntry("folder")}>Add folder</button>

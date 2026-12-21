@@ -88,6 +88,7 @@ export function reviewKey(item: Detection, fingerprint?: string) {
 
 export function reviewedFindings(records: ReturnType<typeof prepareFindings>["records"],
     severity: string, confidence: string, decision: string, reviews: Reviews) {
+    if (!severity && !confidence && !decision) return records;
     return records.filter(row => (!severity || row.rating.severity === severity) &&
         (!confidence || row.rating.confidence === confidence) &&
         (!decision || (reviews[row.key] ?? decisions[0]) === decision));

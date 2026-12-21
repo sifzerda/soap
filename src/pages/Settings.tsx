@@ -77,7 +77,7 @@ export default function Settings() {
                     <img src="/soap-dispenser.png" alt="" width={36} height={36} className="shrink-0 object-contain" draggable={false} />
 
                     <div>
-                        <h2 className="text-lg font-semibold">Soap</h2>
+                        <h2 className="text-lg font-semibold">Soap Shield</h2>
 
                         <p className="text-sm text-muted">
                             Version {version}

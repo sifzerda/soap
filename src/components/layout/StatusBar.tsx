@@ -53,7 +53,7 @@ export default function StatusBar() {
                 </span>
             </div>
 
-            <span>Soap v{version}</span>
+            <span>Soap Shield v{version}</span>
         </footer>
     );
 }

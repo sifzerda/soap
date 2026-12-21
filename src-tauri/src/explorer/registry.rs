@@ -53,7 +53,7 @@ pub fn configure(enable: Option<bool>) -> io::Result<String> {
         if enable == Some(true) {
             let (key, _) = root.create_subkey(path)?;
             key.set_value("SoapOwner", &"com.sifzerda.soap")?;
-            key.set_value("", &"Scan with Soap")?;
+            key.set_value("", &"Scan with Soap Shield")?;
             key.set_value("Icon", &format!(r#""{exe}",0"#))?;
             key.set_value("MultiSelectModel", &"Single")?;
             key.create_subkey("command")?.0.set_value("", &cmd)?;
