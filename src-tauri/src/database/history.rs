@@ -20,24 +20,29 @@ pub fn timestamp() -> i64 {
 
 /* -------------------- SAVE SCAN -------------------- */
 
+pub(crate) fn scan_roots(targets: &[PathBuf]) -> String {
+    let mut roots = String::new();
+    for (index, path) in targets.iter().enumerate() {
+        if index != 0 {
+            roots.push('\n');
+        }
+        roots.push_str(&path.to_string_lossy());
+    }
+    roots
+}
+
 pub fn save_scan(
     app: &AppHandle,
     kind: &str,
     started: i64,
     finished: i64,
-    targets: &[PathBuf],
+    roots: &str,
     progress: &ScanProgress,
 ) -> AppResult<()> {
-    let roots = targets
-        .iter()
-        .map(|path| path.to_string_lossy().into_owned())
-        .collect::<Vec<_>>()
-        .join("\n");
-
     let report = serde_json::to_string(progress)?;
 
     with_db(app, |db| {
-        store::insert(db, kind, started, finished, &roots, &report)
+        store::insert(db, kind, started, finished, roots, &report)
     })
 }
 

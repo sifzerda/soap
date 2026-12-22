@@ -1,3 +1,4 @@
+import { pollWhile } from "../utils/pollWhile";
 import { notify, useNotifications } from "./notifications";
 import { definitionNotice } from "../utils/notifications";
 import { create } from "zustand";
@@ -121,12 +122,8 @@ export function scheduleDefinitions() {
         const busy = !!state.phase || state.checking || !!useEngine.getState().action;
         if (canUpdate(useScanStore.getState().status, busy, due, Date.now())) void state.update(true);
     };
-    window.addEventListener("soap-background-tick", tick);
-    const initial = window.setTimeout(tick, 5000);
-    const timer = window.setInterval(tick, 60000);
-    return () => {
-        window.removeEventListener("soap-background-tick", tick);
-        window.clearTimeout(initial);
-        window.clearInterval(timer);
-    };
+    return pollWhile(useDefinitions.subscribe, () => {
+        const { hours, lastCheck, retry } = useDefinitions.getState();
+        return nextCheck(hours, lastCheck, retry) !== null;
+    }, tick, { initial: 5000, interval: 60000, background: true });
 }

@@ -1,3 +1,4 @@
+import { field as select } from "../ui/controlStyles";
 import { isScanActive } from "../../utils/scanState";
 import { Play, Square, LoaderCircle } from "lucide-react";
 import useEngine from "../../store/useEngine";
@@ -13,7 +14,6 @@ export default function EngineControls() {
     const owned = !!status?.managedPid;
     const external = !owned && !!status?.running;
     const busy = !!action || status?.starting;
-    const select = "rounded-lg border border-border bg-background px-3 py-2 text-sm";
 
     return (
         <section className="my-5 space-y-4 rounded-xl border border-border p-4">

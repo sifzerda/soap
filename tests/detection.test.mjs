@@ -147,4 +147,3 @@ test("network changes compare displayed destinations and ignore ordering",()=>{
     assert.deepEqual(filterSettings(report.rows,"DNS","STATIC",true),[b]);
     assert.deepEqual(filterSettings(report.rows,"Browser","",true),[]);
 });
-import "./recovery.test.mjs";

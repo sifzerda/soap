@@ -28,8 +28,7 @@ lerna-debug.log*
 
 # Database
 *.db
-*.db-shm
-*.db-wal
+*.db-*
 *.sqlite
 *.sqlite3
 
@@ -60,5 +59,3 @@ Thumbs.db
 Desktop.ini
 # Soap local data and signing material
 *.p12
-*.db-*
-/scan-results/

@@ -165,10 +165,12 @@ fn quarantine_records_are_bounded_regular_files() {
     let fixture = Fixture::new();
     let path = fixture.0.root.join("record.json");
     fs::write(&path, b"{}").unwrap();
-    assert_eq!(record_bytes(&path).unwrap(), b"{}");
-    assert!(record_bytes(&fixture.0.root).is_err());
+    let mut data = Vec::new();
+    read_record(&path, &mut data).unwrap();
+    assert_eq!(data, b"{}");
+    assert!(read_record(&fixture.0.root, &mut data).is_err());
     File::create(&path).unwrap().set_len(RECORD_LIMIT + 1).unwrap();
-    assert!(record_bytes(&path).is_err());
+    assert!(read_record(&path, &mut Vec::new()).is_err());
 }
 
 #[cfg(unix)]
@@ -177,10 +179,27 @@ fn linked_quarantine_records_are_rejected() {
     let fixture = Fixture::new();
     let path = fixture.0.root.join("linked.json");
     std::os::unix::fs::symlink(&fixture.1, &path).unwrap();
-    assert!(record_bytes(&path).is_err());
+    assert!(read_record(&path, &mut Vec::new()).is_err());
 }
 
 #[test]
 fn limit_applies_to_serialized_quarantine_records() {
     assert!(encode_record(&"x".repeat(RECORD_LIMIT as usize)).is_err());
+}
+
+#[test]
+fn record_buffer_reuse_drops_old_bytes_and_preserves_the_limit() {
+    let fixture = Fixture::new();
+    let path = fixture.0.root.join("record.json");
+    let mut data = Vec::new();
+    fs::write(&path, vec![b'x'; 4096]).unwrap();
+    read_record(&path, &mut data).unwrap();
+    let capacity = data.capacity();
+    fs::write(&path, b"{}").unwrap();
+    read_record(&path, &mut data).unwrap();
+    assert_eq!(data, b"{}");
+    assert_eq!(data.capacity(), capacity);
+    File::create(&path).unwrap().set_len(RECORD_LIMIT + 1).unwrap();
+    assert!(read_record(&path, &mut data).is_err());
+    assert!(data.is_empty());
 }

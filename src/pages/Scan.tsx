@@ -22,8 +22,7 @@ export default function Scan() {
 
     const status = useScanStore((state) => state.status);
     const customPath = useScanStore((state) => state.customPath);
-    const chooseFolder = useScanStore((state) => state.chooseFolder);
-    const startScan = useScanStore((state) => state.startScan);
+    const { chooseFolder, startScan } = useScanStore.getState();
     const engineBusy = useEngine((s) => !!s.action);
     const updating = useDefinitions((state) => !!state.phase);
     const error = useScanStore((state) => state.error);
@@ -117,7 +116,7 @@ export default function Scan() {
                     </Panel>
                 </>
             ) : (
-                <ScanProgress />
+                <ScanProgress status={status} />
             )}
 
             {error && (

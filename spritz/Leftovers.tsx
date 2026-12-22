@@ -1,3 +1,5 @@
+import { control } from "../src/components/ui/controlStyles";
+import type { ToolProps } from "../src/utils/spritzNavigation";
 import { useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import Panel from "../src/components/ui/Panel";
@@ -13,9 +15,8 @@ type Row = {
     caches:Cache[];
 };
 type Report = { rows:Row[]; incomplete:boolean; skipped:number };
-const control = "rounded-lg border border-border bg-background px-3 py-2 text-sm disabled:opacity-50";
 
-export default function Leftovers({busy,onBusy,profile}: {profile:string;busy:boolean;onBusy:(b:boolean)=>void}) {
+export default function Leftovers({busy,onBusy,profile}: ToolProps & { profile: string }) {
     const rules = useCleanupExclusions(s=>s.rules);
     const [report,show] = useState<Report|null>(null);
     const [query,search] = useState(profile);
@@ -66,7 +67,7 @@ export default function Leftovers({busy,onBusy,profile}: {profile:string;busy:bo
             {!caches.length && <p className="text-sm text-muted">No cache available for cleanup.</p>}
             <div className="mt-3 flex flex-wrap gap-2">{!report?.incomplete && caches.map(c=><button key={c.id} disabled={busy} aria-pressed={selected===c.id}
                 className={control+" aria-pressed:text-accent"} onClick={()=>select(selected===c.id ? "" : c.id)}>Review {c.kind.toLowerCase()}</button>)}</div>
-            {!report?.incomplete && cache && caches.some(c=>c.id===cache.id) && <div className="mt-4"><Cleanup key={cache.id} cache={cache} onBusy={onBusy}/></div>}
+            {!report?.incomplete && cache && caches.some(c=>c.id===cache.id) && <div className="mt-4"><Cleanup key={cache.id} cache={cache} busy={busy} onBusy={onBusy}/></div>}
         </Panel>)}
     </div>;
 }

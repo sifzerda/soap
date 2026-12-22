@@ -9,22 +9,19 @@ export interface Preview {
     items: Candidate[];
 }
 
-export function summarize(items: Candidate[], query: string, selected: Set<string>) {
+export function filterCandidates(items: Candidate[], query: string) {
     const term = query.trim().toLowerCase();
-    const visible = term ? items.filter(item => item.name.toLowerCase().includes(term)) : items;
-    let total = 0, selectedBytes = 0, count = 0;
-    for (const item of items) {
-        total += item.bytes;
-        if (selected.has(item.name)) {
-            selectedBytes += item.bytes;
-            count++;
-        }
-    }
-    return { visible, total, selectedBytes, count };
+    return term ? items.filter(item => item.name.toLowerCase().includes(term)) : items;
 }
 
 export function selectedIndices(items: Candidate[], selected: Set<string>) {
-    return items.flatMap((item, i) => selected.has(item.name) ? [i] : []);
+    const indices: number[] = [];
+    if (selected.size) {
+        for (let i = 0; i < items.length; i++) {
+            if (selected.has(items[i].name)) indices.push(i);
+        }
+    }
+    return indices;
 }
 
 export function confirmationText(count: number) {

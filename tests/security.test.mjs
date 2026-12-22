@@ -34,5 +34,3 @@ test("production policy keeps script and image sources local", () => {
     for (const key of ["img-src", "script-src", "style-src"]) assert.equal(csp[key], "'self'");
     assert.equal(csp["connect-src"], "ipc: http://ipc.localhost");
 });
-
-import "./spritz-stage31.test.mjs";

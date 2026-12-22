@@ -1,7 +1,7 @@
+import PageControls from "../ui/PageControls";
 import { useEffect, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
-import { useHistoryPage, type Entry } from "../../hooks/useHistoryPage";
-import { compareRows, readReport } from "../../utils/reports";
+import { watchReport, useHistoryPage, type Entry } from "../../hooks/useHistoryPage";
+import { compareRows } from "../../utils/reports";
 import type { ScanProgress } from "../../types/scanner";
 
 const number = (n?: number) => n == null ? "—" : n.toLocaleString(undefined,{maximumFractionDigits:2});
@@ -15,12 +15,8 @@ export default function Compare({ entry, report }: { entry: Entry; report: ScanP
     const [failure,setFailure] = useState("");
     useEffect(() => {
         if (!other) return;
-        let live = true;
-        invoke<string>("get_scan_report",{id:other.id}).then(raw => {
-            if (live) setSaved(compareRows(report,readReport(raw)));
-        }).catch(e => { if (live) setFailure(String(e)); });
-        return () => { live = false; };
-    },[other, report]);
+        return watchReport(other.id, savedReport => setSaved(compareRows(report, savedReport)), setFailure);
+    }, [other, report]);
     const choose = (row?: Entry) => { setOther(row); setSaved(undefined); setFailure(""); };
     return <div className="mt-3 space-y-3">
         <div className="flex flex-wrap gap-2">
@@ -31,10 +27,8 @@ export default function Compare({ entry, report }: { entry: Entry; report: ScanP
                 <option value="">Choose a scan</option>
                 {data?.entries.filter(r=>r.id!==entry.id).map(r => <option key={r.id} value={r.id}>#{r.id} · {r.kind} · {new Date(r.started).toLocaleString()} {r.cancelled && "· partial"}</option>)}
             </select>
-            {pages > 1 && <>
-                <button disabled={!page} onClick={()=>{ choose(); setPage(page-1); }}>Newer</button>
-                <button disabled={page+1>=pages} onClick={()=>{ choose(); setPage(page+1); }}>Older</button>
-            </>}
+            <PageControls page={page} pages={pages} previous="Newer" next="Older"
+                onPage={value => { choose(); setPage(value); }} />
         </div>
         {(error || failure) && <p role="alert">{error || failure}</p>}
         {data && !data.entries.some(r=>r.id!==entry.id) && <p>No other scans on this page.</p>}

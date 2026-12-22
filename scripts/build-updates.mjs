@@ -1,3 +1,4 @@
+import { checkReleaseConfig } from "./release-config.mjs";
 import {execFileSync} from "node:child_process";
 import {readFileSync,writeFileSync,existsSync,mkdirSync,copyFileSync,statSync,mkdtempSync,renameSync,rmSync} from "node:fs";
 import {join} from "node:path";
@@ -8,7 +9,7 @@ const cli="node_modules/@tauri-apps/cli/tauri.js";
 execFileSync(process.execPath,["scripts/release.mjs","check"],{stdio:"inherit"});
 const config=JSON.parse(read("src-tauri/tauri.conf.json"));
 const combined=JSON.parse(read("src-tauri/combined.conf.json"));
-const version=config.version;
+const version=checkReleaseConfig();
 const notes=read("release-notes.txt").trim();
 if (!notes || notes.length>4000 || notes.includes("\0")) throw Error("Provide 1–4000 characters in release-notes.txt.");
 const endpoints=combined.plugins.updater.endpoints;

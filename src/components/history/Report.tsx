@@ -1,9 +1,7 @@
 import { useEffect, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
-import type { Entry } from "../../hooks/useHistoryPage";
+import { watchReport, type Entry } from "../../hooks/useHistoryPage";
 import type { ScanProgress } from "../../types/scanner";
 import DetectionResults from "../scanner/DetectionResults";
-import { readReport } from "../../utils/reports";
 import ReportTools from "./ReportTools";
 import ResourceStats from "../scanner/ResourceStats";
 import EngineStatistics from "../scanner/EngineStatistics";
@@ -15,14 +13,7 @@ export default function Report({ entry }: { entry: Entry }) {
     const [report, setReport] = useState<ScanProgress | null>(null);
     const [error, setError] = useState("");
 
-    useEffect(() => {
-        let active = true;
-        invoke<string>("get_scan_report", { id: entry.id }).then((value) => {
-            if (!active) return;
-            setReport(readReport(value));
-        }).catch((reason) => { if (active) setError(String(reason)); });
-        return () => { active = false; };
-    }, [entry.id]);
+    useEffect(() => watchReport(entry.id, setReport, setError), [entry.id]);
 
     if (error) return <p role="alert" className="p-5 text-red-400">{error}</p>;
     if (!report) return <p className="p-5">Loading report…</p>;

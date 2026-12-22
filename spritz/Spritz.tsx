@@ -1,3 +1,6 @@
+import { sections, type Destination, type Section, type ToolProps } from "../src/utils/spritzNavigation";
+import Preferences from "../src/components/settings/Preferences";
+import Welcome from "../src/components/ui/Welcome";
 import Privacy from "./Privacy";
 import Leftovers from "./Leftovers";
 import Installed from "./Installed";
@@ -15,13 +18,47 @@ import Cleanup from "../src/pages/Cleanup";
 import ExclusionSettings from "../src/components/settings/ExclusionSettings";
 
 
-const sections = ["Cleanup", "Browsers", "App caches", "Developer", "Disk", "Duplicates", "Startup", "Uninstaller", "Leftovers", "Privacy", "Exclusions"];
+type SpritzProps = ToolProps & (
+    | { embedded: true; initial: Destination; onSettings: () => void }
+    | { embedded?: false; initial?: never; onSettings?: never }
+);
 
-export default function Spritz({ embedded = false, onBusy }: { embedded?: boolean; onBusy?: (busy: boolean) => void }) {
-    const [busy, changeBusy] = useState(false);
-    function setBusy(next: boolean) { changeBusy(next); onBusy?.(next); }
+export default function Spritz({ embedded, initial = "Cleanup", busy, onBusy, onSettings }: SpritzProps) {
     const [profile, setProfile] = useState("");
-    const [page, setPage] = useState(0);
+    const [page, setPage] = useState<Section>(initial);
+    const tool = { busy, onBusy };
+
+    function navigate(name: Section) {
+        if (busy) return;
+        if (name === "Settings" && onSettings) return onSettings();
+        setProfile("");
+        setPage(name);
+    }
+
+    function content() {
+        switch (page) {
+            case "Cleanup": return <Cleanup {...tool} />;
+            case "Browsers":
+            case "App caches": return <Browsers {...tool} applications={page === "App caches"} />;
+            case "Developer": return <Developer {...tool} />;
+            case "Disk": return <Disk {...tool} />;
+            case "Duplicates": return <Duplicates {...tool} />;
+            case "Startup": return <Startup {...tool} />;
+            case "Uninstaller": return <Installed {...tool} review={name => {
+                setProfile(name);
+                setPage("Leftovers");
+            }} />;
+            case "Leftovers": return <Leftovers {...tool} profile={profile} />;
+            case "Privacy": return <Privacy />;
+            case "Exclusions": return <ExclusionSettings cleanup />;
+            case "Settings": return <div className="space-y-4">
+                <Preferences edition="spritz" />
+                <Preferences cleanup edition="spritz" />
+                <ExclusionSettings cleanup />
+            </div>;
+        }
+    }
+
     return <div className="flex h-full min-h-0 flex-col bg-background text-heading">
         {!embedded && <SkipContent />}
         <header className="spritz-header flex flex-wrap items-center gap-3 border-b border-border bg-sidebar px-6 py-5">
@@ -32,24 +69,16 @@ export default function Spritz({ embedded = false, onBusy }: { embedded?: boolea
                 <p>Check GitHub Releases for an installer explicitly labelled Soap Spritz. If none is available, keep your current installation.</p>
                 <code className="select-text break-all">https://github.com/sifzerda/soap/releases</code>
             </details>}
-            <span className="soap-activity" role="status" aria-atomic="true">{busy ? sections[page]+" in progress…" : ""}</span>
+            <span className="soap-activity" role="status" aria-atomic="true">{busy ? page+" in progress…" : ""}</span>
             <nav onKeyDown={navigateButtons} className="ml-auto flex flex-wrap gap-1" aria-label="Spritz">
-                {sections.map((name, i) => <button disabled={busy} key={name}
-                    aria-current={page === i ? "page" : undefined} onClick={() => { setProfile(""); setPage(i); }}
+                {sections.map(name => <button disabled={busy} key={name}
+                    aria-current={page === name ? "page" : undefined} onClick={() => navigate(name)}
                     className="rounded-lg px-3 py-2 text-sm text-muted hover:bg-hover aria-[current=page]:bg-accent/10 aria-[current=page]:text-accent">{name}</button>)}
             </nav>
         </header>
-        <main key={page} id="soap-content" tabIndex={-1} aria-label={"Spritz · "+sections[page]} aria-busy={busy} className="min-h-0 flex-1 overflow-y-auto p-6">
-            {page === 1 || page === 2 ? <Browsers key={page} applications={page === 2} busy={busy} onBusy={setBusy} />
-                : page === 3 ? <Developer busy={busy} onBusy={setBusy} />
-                : page === 4 ? <Disk busy={busy} onBusy={setBusy} />
-                : page === 5 ? <Duplicates busy={busy} onBusy={setBusy} />
-                : page === 6 ? <Startup busy={busy} onBusy={setBusy} />
-                : page === 7 ? <Installed review={name=>{setProfile(name); setPage(8);}} busy={busy} onBusy={setBusy} />
-                : page === 8 ? <Leftovers profile={profile} busy={busy} onBusy={setBusy} />
-                : page === 9 ? <Privacy />
-                : page === 10 ? <ExclusionSettings cleanup />
-                : <Cleanup onBusy={setBusy} />}
+        <main key={page} id="soap-content" tabIndex={-1} aria-label={"Spritz · "+page} aria-busy={busy} className="min-h-0 flex-1 overflow-y-auto p-6">
+            {!embedded && page === "Cleanup" && <div className="mb-4"><Welcome edition="spritz"/></div>}
+            {content()}
         </main>
     </div>;
 }

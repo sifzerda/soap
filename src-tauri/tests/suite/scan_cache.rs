@@ -116,3 +116,21 @@ fn cache_connection_uses_private_storage_settings() {
         assert_eq!(actual, expected, "{name}");
     }
 }
+
+#[test]
+fn trim_removes_only_excess_rows_in_stable_age_order() {
+    let mut db = connect(std::path::Path::new(":memory:")).unwrap();
+    let tx = db.transaction().unwrap();
+    for (key, age) in [(1_u8, 3_i64), (2, 1), (3, 3), (4, 2)] {
+        tx.execute("INSERT INTO clean_v1 VALUES (?1, zeroblob(32), zeroblob(32), ?2)",
+            params![&[key; 32][..], age]).unwrap();
+    }
+    trim_cache(&tx, 5).unwrap();
+    assert_eq!(entry_count(&tx).unwrap(), 4);
+    trim_cache(&tx, 2).unwrap();
+    assert_eq!(entry_count(&tx).unwrap(), 2);
+    trim_cache(&tx, 1).unwrap();
+    let remaining: Vec<u8> = tx.query_row("SELECT identity FROM clean_v1", [], |r| r.get(0)).unwrap();
+    assert_eq!(remaining, vec![3_u8; 32]);
+    tx.commit().unwrap();
+}

@@ -1,13 +1,16 @@
+import { field } from "../components/ui/controlStyles";
+import type { ToolProps } from "../utils/spritzNavigation";
+import usePreferences from "../store/usePreferences";
+import {ages,cleanupDefaults} from "../utils/preferences";
 import { tracked } from "../utils/interruption";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Brush } from "lucide-react";
 import Panel from "../components/ui/Panel";
 import { useCleanupExclusions as useExclusions } from "../store/useExclusions";
 import { formatBytes } from "../utils/formatBytes";
-import { displayedSummary, confirmationText, selectedIndices, summarize, type Preview } from "../utils/cleanup";
+import { displayedSummary, confirmationText, selectedIndices, filterCandidates, type Preview } from "../utils/cleanup";
 
-const field = "rounded-lg border border-border bg-background px-3 py-2 text-sm";
 const categories = {
     npmlogs: ["npm debug logs", "Old debug logs in the standard npm log folder."],
     vslogs: ["Visual Studio logs", "Old .log files in the local ServiceHub logs folder. Keep logs needed for diagnostics."],
@@ -31,7 +34,7 @@ function loadHistory(): Entry[] {
 function deltaText(delta: number | null) {
     return delta === null ? "Unavailable" : (delta < 0 ? "−" : delta > 0 ? "+" : "") + formatBytes(Math.abs(delta));
 }
-export default function Cleanup({ onBusy, cache, developer = false }: { developer?: boolean; onBusy: (busy: boolean) => void; cache?: {id:string; profile?:string; browser:string; kind:string; running:boolean|null} }) {
+export default function Cleanup({ busy, onBusy, cache, developer = false }: ToolProps & { developer?: boolean; cache?: {id:string; profile?:string; browser:string; kind:string; running:boolean|null} }) {
     const [category, setCategory] = useState<Category>(developer ? "npmlogs" : "temp");
     const [review, setReview] = useState(false);
     const [typed, type] = useState("");
@@ -46,21 +49,31 @@ export default function Cleanup({ onBusy, cache, developer = false }: { develope
         catch (e) { setBinError(String(e)); }
     }
     const rules = useExclusions(s => s.rules);
-    const [days, setDays] = useState(developer ? 30 : 7);
+    const [{days:initialDays,batch}] = useState(()=>cleanupDefaults(usePreferences.getState().values, developer, !!cache));
+    const [days, setDays] = useState(initialDays);
     const [report, show] = useState<Preview | null>(null);
-    const [busy, wait] = useState(false);
     const [error, fail] = useState("");
     const [query, search] = useState("");
-    const [limit, expand] = useState(25);
+    const [limit, expand] = useState(batch);
     const [selected, select] = useState(new Set<string>());
-    const { visible, total, selectedBytes, count } = summarize(report?.items ?? [], query, selected);
+    const items = useMemo(() => report?.items ?? [], [report]);
+    const total = useMemo(() => items.reduce((n, item) => n + item.bytes, 0), [items]);
+    const visible = useMemo(() => filterCandidates(items, query), [items, query]);
+    const displayed = useMemo(() => visible.slice(0, limit), [visible, limit]);
+    const indices = useMemo(() => selectedIndices(items, selected), [items, selected]);
+    const count = indices.length;
+    const selectedBytes = useMemo(() => indices.reduce((n, i) => n + items[i].bytes, 0), [items, indices]);
+    const reviewRows = useMemo(() => review && indices.map(i => {
+        const item = items[i];
+        return <li key={item.name} className="break-all"><bdi>{item.name}</bdi> · {formatBytes(item.bytes)}</li>;
+    }), [review, indices, items]);
     function reset() {
         show(null); select(new Set()); setReview(false); type(""); fail(""); finish(null);
     }
     async function recycle() {
         if (!report || !review || !count || typed !== confirmationText(count) || busy) return;
-        const indices = selectedIndices(report.items, selected);
-        wait(true); onBusy(true); fail(""); setBin(null);
+
+        onBusy(true); fail(""); setBin(null);
         try {
             const result = await tracked("cleanup", () => invoke<Outcome>("recycle_selected", {
                 token: report.token, indices, confirmation: typed, exclusions: rules,
@@ -73,22 +86,22 @@ export default function Cleanup({ onBusy, cache, developer = false }: { develope
             catch { fail("Could not save the activity summary."); }
         } catch (e) { fail(String(e)); }
         finally {
-            wait(false); onBusy(false); show(null); setReview(false); type(""); select(new Set());
+            onBusy(false); show(null); setReview(false); type(""); select(new Set());
         }
     }
     async function preview() {
+        if (busy || review) return;
         finish(null);
         onBusy(true);
-        wait(true);
         fail("");
         show(null);
         search("");
         select(new Set());
-        expand(25);
+        expand(batch);
         try {
             show(await invoke<Preview>("preview_cleanup", { cacheId: cache?.id ?? null, category, days, exclusions: rules }));
         } catch (reason) { fail(String(reason)); }
-        finally { wait(false); onBusy(false); }
+        finally { onBusy(false); }
     }
     return <div className="space-y-4 text-sm">
         <Panel>
@@ -105,7 +118,7 @@ export default function Cleanup({ onBusy, cache, developer = false }: { develope
             <div className="flex flex-wrap items-center gap-3">
                 <label>Last modified at least <select className={field} disabled={busy || review} value={days}
                     onChange={e => {setDays(Number(e.target.value)); reset();}}>
-                    {[7,14,30,90].map(n => <option key={n} value={n}>{n} days ago</option>)}
+                    {ages.map(n => <option key={n} value={n}>{n} days ago</option>)}
                 </select></label>
                 <button disabled={busy || review} onClick={preview} className="rounded-lg bg-accent px-4 py-2 font-semibold text-zinc-950">
                     {busy ? (review ? "Recycling…" : "Checking…") : "Preview files"}
@@ -126,8 +139,7 @@ export default function Cleanup({ onBusy, cache, developer = false }: { develope
             <p className="selectable break-all text-muted"><bdi>{report.folder}</bdi></p>
             <p className="my-2">Includes selections hidden by filters. Windows may keep these files in the Recycle Bin until it is emptied. Recovery is not guaranteed.</p>
             <ul className="max-h-52 overflow-y-auto rounded-lg bg-background p-3">
-                {report.items.filter(i => selected.has(i.name)).map(item =>
-                    <li key={item.name} className="break-all"><bdi>{item.name}</bdi> · {formatBytes(item.bytes)}</li>)}
+                {reviewRows}
             </ul>
             <div className="mt-4 flex flex-wrap items-center gap-3">
                 <label>Type <b>{confirmationText(count)}</b> <input className={field} value={typed} disabled={busy}
@@ -146,17 +158,17 @@ export default function Cleanup({ onBusy, cache, developer = false }: { develope
             {!!report.items.length && <>
                 <div className="mb-3 flex flex-wrap items-center gap-3">
                     <input type="search" aria-label="Search files" placeholder="Filter by filename" className={field}
-                        value={query} onChange={e => {search(e.target.value); expand(25);}} />
+                        value={query} onChange={e => {search(e.target.value); expand(batch);}} />
                     <span aria-live="polite">{count} selected across all results · {formatBytes(selectedBytes)}</span>
                     <button disabled={!count || (!!cache && cache.running !== false)} className={field + " text-accent"} onClick={() => setReview(true)}>Review selection</button>
                     <button className="text-accent" disabled={!count} onClick={() => select(new Set())}>Clear selection</button>
                 </div>
-                {cache && <SelectionSummary rows={visible.slice(0,limit)} selected={selected} count={count}/>}
+                {cache && <SelectionSummary rows={displayed} selected={selected} count={count}/>}
                 {cache && visible.length > 0 && <button className="mb-3 text-accent" disabled={cache.running !== false}
-                    onClick={() => select(new Set([...selected, ...visible.slice(0,limit).map(item => item.name)]))}>
-                    Select displayed files ({Math.min(visible.length,limit)})</button>}
+                    onClick={() => select(new Set([...selected, ...displayed.map(item => item.name)]))}>
+                    Select displayed files ({displayed.length})</button>}
                 {!visible.length && <p>No matching filenames.</p>}
-                {visible.slice(0,limit).map(item => <label key={item.name} className="flex items-center gap-3 border-t border-border py-3">
+                {displayed.map(item => <label key={item.name} className="flex items-center gap-3 border-t border-border py-3">
                     <input type="checkbox" disabled={!!cache && cache.running !== false} checked={selected.has(item.name)} onChange={e => {
                         const next = new Set(selected);
                         if (e.target.checked) next.add(item.name); else next.delete(item.name);
@@ -166,7 +178,7 @@ export default function Cleanup({ onBusy, cache, developer = false }: { develope
                     <span className="text-muted">{item.ageDays} days old</span>
                     <span className="w-24 text-right tabular-nums">{formatBytes(item.bytes)}</span>
                 </label>)}
-                {visible.length > limit && <button className={field} onClick={() => expand(limit + 25)}>Show more</button>}
+                {visible.length > limit && <button className={field} onClick={() => expand(limit + batch)}>Show more</button>}
             </>}
         </Panel>}
         <Panel>

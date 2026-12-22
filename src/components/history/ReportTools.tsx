@@ -1,4 +1,6 @@
-import { useMemo, useState } from "react";
+import { action as button } from "../ui/controlStyles";
+import { downloadBlob } from "../../utils/download";
+import { useLayoutEffect, useMemo, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { Download } from "lucide-react";
 import type { Entry } from "../../hooks/useHistoryPage";
@@ -9,7 +11,6 @@ import { formatBytes } from "../../utils/formatBytes";
 import Compare from "./Compare";
 
 type Props = { entry: Entry; report: ScanProgress };
-const button = "rounded-lg border border-border bg-background px-3 py-2 text-sm hover:text-accent";
 
 function Charts({ report }: Pick<Props,"report">) {
     const [tab,setTab] = useState("Engine coverage");
@@ -74,20 +75,26 @@ export default function ReportTools({entry,report}: Props) {
         try {
             const blob = type==="csv" ? csvBlob(entry,report)
                 : new Blob([toJson(entry,report)], {type:"application/json"});
-            const a = document.createElement("a");
-            a.href = URL.createObjectURL(blob);
-            a.download = "soap-scan-" + entry.id + "." + type;
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-            setTimeout(()=>URL.revokeObjectURL(a.href),60000);
-            setMessage("Download requested · " + a.download);
+            const filename = "soap-scan-" + entry.id + "." + type;
+            downloadBlob(blob, filename);
+            setMessage("Download requested · " + filename);
         } catch (e) { setMessage(String(e)); }
     }
+    useLayoutEffect(() => {
+        if (!printing) return;
+        const finish = () => setPrinting(false);
+        window.addEventListener("afterprint", finish);
+        return () => window.removeEventListener("afterprint", finish);
+    }, [printing]);
+
     function print() {
-        flushSync(()=>setPrinting(true));
-        window.addEventListener("afterprint",()=>setPrinting(false),{once:true});
-        window.print();
+        flushSync(() => setPrinting(true));
+        try {
+            window.print();
+        } catch (error) {
+            setPrinting(false);
+            setMessage(String(error));
+        }
     }
     return <>
         <div className="mt-4 flex flex-wrap items-center gap-2">

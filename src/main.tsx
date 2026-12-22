@@ -1,10 +1,4 @@
-import RecoveryNotice from "../src/RecoveryNotice";
-import React from "react";
-import ReactDOM from "react-dom/client";
 import App from "./App";
+import { mountSoap } from "./mountSoap";
 
-ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
-  <React.StrictMode>
-    <><RecoveryNotice /><App /></>
-  </React.StrictMode>,
-);
+mountSoap(<App />, { strict: true });

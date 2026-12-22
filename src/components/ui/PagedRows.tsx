@@ -1,4 +1,6 @@
+import PageControls from "./PageControls";
 import { useState, type ReactNode } from "react";
+import usePreferences from "../../store/usePreferences";
 import { rowPage } from "../../utils/rowPage";
 
 interface Props<T> {
@@ -9,14 +11,13 @@ interface Props<T> {
 
 export default function PagedRows<T>({ rows, label, children }: Props<T>) {
     const [page, change] = useState(0);
-    const {index, pages, start, visible} = rowPage(rows, page);
+    const size=usePreferences(s=>s.values.rows);
+    const {index, pages, start, visible} = rowPage(rows, page, size);
     return <>
         {pages > 1 && <nav aria-label={label} className="flex flex-wrap items-center gap-3 py-2">
-            <button type="button" className="text-accent disabled:opacity-40" disabled={!index}
-                onClick={() => change(index-1)}>Previous</button>
-            <span role="status">{start+1}–{start+visible.length} of {rows.length}</span>
-            <button type="button" className="text-accent disabled:opacity-40" disabled={index+1 >= pages}
-                onClick={() => change(index+1)}>Next</button>
+            <PageControls page={index} pages={pages} onPage={change} buttonClass="text-accent disabled:opacity-40">
+                <span role="status">{start+1}–{start+visible.length} of {rows.length}</span>
+            </PageControls>
         </nav>}
         {visible.map((row, offset) => children(row, start + offset))}
     </>;

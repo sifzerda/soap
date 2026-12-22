@@ -1,3 +1,4 @@
+import type { ToolProps } from "../src/utils/spritzNavigation";
 import { useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import Panel from "../src/components/ui/Panel";
@@ -7,7 +8,7 @@ import { formatBytes } from "../src/utils/formatBytes";
 type Group = { bytes: number; paths: string[] };
 type Report = { folder: string; groups: Group[]; skipped: number; partial: boolean };
 
-export default function Duplicates({busy,onBusy}: {busy:boolean; onBusy:(value:boolean)=>void}) {
+export default function Duplicates({busy,onBusy}: ToolProps) {
     const exclusions = useCleanupExclusions(s => s.rules);
     const [report, show] = useState<Report | null>(null);
     const [error, fail] = useState("");

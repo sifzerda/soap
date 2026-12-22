@@ -1,11 +1,12 @@
-import { useEffect, useState } from "react";
+import type { ToolProps } from "../src/utils/spritzNavigation";
+import { useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import Panel from "../src/components/ui/Panel";
 import Cleanup from "../src/pages/Cleanup";
 import { useCleanupExclusions as useExclusions } from "../src/store/useExclusions";
 
 import { filterCaches, type Cache } from "./cacheFilters";
-export default function Browsers({ applications, busy, onBusy }: {applications: boolean; busy: boolean; onBusy: (busy: boolean) => void}) {
+export default function Browsers({ applications, busy, onBusy }: ToolProps & { applications: boolean }) {
     const [rows, setRows] = useState<Cache[]>([]);
     const [query,search] = useState("");
     const [kind,filter] = useState("");
@@ -24,7 +25,8 @@ export default function Browsers({ applications, busy, onBusy }: {applications: 
         }).catch(error => { if (active) setMessage(String(error)); });
         return () => { active = false; };
     }, [rules,refresh,applications]);
-    const visible = filterCaches(rows,query,kind);
+    const visible = useMemo(() => filterCaches(rows, query, kind), [rows, query, kind]);
+    const kinds = useMemo(() => [...new Set(rows.map(row => row.kind))].sort(), [rows]);
     const selected = visible.find(r => r.id === choice);
     return <div className="space-y-4 text-sm">
         <Panel>
@@ -47,7 +49,7 @@ export default function Browsers({ applications, busy, onBusy }: {applications: 
                     <select aria-label="Cache category" disabled={busy} value={kind} className="rounded-lg border border-border bg-background p-2"
                         onChange={e=>{choose("");filter(e.target.value);}}>
                         <option value="">All categories</option>
-                        {[...new Set(rows.map(r=>r.kind))].sort().map(k=><option key={k}>{k}</option>)}
+                        {kinds.map(k=><option key={k}>{k}</option>)}
                     </select>
                     <span role="status">{visible.length} of {rows.length} caches</span>
                 </div>
@@ -69,6 +71,6 @@ export default function Browsers({ applications, busy, onBusy }: {applications: 
                 <p className="mt-2">To keep specific sites signed in, manage individual sites through the browser’s site data settings instead of clearing all cookies.</p>
             </details>}
         </Panel>
-        {selected && <Cleanup key={selected.id} onBusy={onBusy} cache={selected} />}
+        {selected && <Cleanup key={selected.id} busy={busy} onBusy={onBusy} cache={selected} />}
     </div>;
 }

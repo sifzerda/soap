@@ -1,9 +1,10 @@
 // src/pages/Settings.tsx
 
-import { useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { version } from "../../src-tauri/tauri.conf.json";
 import { navigateButtons } from "../utils/navigationKeys";
 import { matchesSetting } from "../utils/dashboard";
+import Preferences from "../components/settings/Preferences";
 import NotificationSettings from "../components/settings/NotificationSettings";
 import UpdateSettings from "../components/settings/UpdateSettings";
 import CacheSettings from "../components/settings/CacheSettings";
@@ -25,9 +26,16 @@ export default function Settings() {
     const collapsed = useAppStore((state) => state.sidebarCollapsed);
     const toggleSidebar = useAppStore((state) => state.toggleSidebar);
 
-    const [group, change] = useState("General");
+    const initialGroup = useAppStore(s=>s.settingsGroup);
+    const [group, change] = useState<string>(initialGroup);
     const [query, search] = useState("");
-    const items = [
+    const combined=import.meta.env.VITE_SOAP_SUITE==="1";
+    const items = useMemo(() => [
+        { group:"General", terms:"display accessibility motion reduced size scale rows results groups", content:<Preferences edition={combined?"combined":"shield"}/> },
+        ...(combined ? [
+            { group:"Spritz", terms:"cleanup defaults file age days browser caches developer logs", content:<Preferences cleanup edition="combined"/> },
+            { group:"Spritz", terms:"cleanup exclusions folders extensions files", content:<ExclusionSettings cleanup/> }
+        ] : []),
         { group: "General", terms: "appearance compact sidebar navigation", content: <Panel>
                 <h2 className="mb-6 text-lg font-semibold">Appearance</h2>
 
@@ -92,13 +100,14 @@ export default function Settings() {
                     <p>© 2026 sifzerda</p>
                 </div>
             </Panel> },
-    ];
+    ], [collapsed, toggleSidebar, combined]);
     const visible = (item: typeof items[number]) => query.trim()
         ? matchesSetting(query, item.group + " " + item.terms) : group === item.group;
+    const shown = items.map(visible);
     return <div className="space-y-4">
         <div className="settings-bar">
             <div className="flex flex-wrap gap-1" role="group" onKeyDown={navigateButtons} aria-label="Settings categories">
-                {["General", "Scanning", "Detection", "About"].map(name =>
+                {["General", "Scanning", "Detection", ...(combined?["Spritz"]:[]), "About"].map(name =>
                     <button key={name} aria-pressed={!query.trim() && group === name}
                         onClick={() => { change(name); search(""); }}>{name}</button>)}
             </div>
@@ -106,7 +115,17 @@ export default function Settings() {
                 value={query} onChange={e => search(e.target.value)}
                 onKeyDown={e => { if (e.key === "Escape") search(""); }} />
         </div>
-        {!items.some(visible) && <p role="status" className="text-muted">No matching settings. Try “scan” or “updates”.</p>}
-        {items.map(item => <div key={item.terms} hidden={!visible(item)}>{item.content}</div>)}
+        {!shown.includes(true) && <div className="rounded-lg border border-border p-5">
+            <p role="status">No settings match your search.</p>
+            <button className="mt-2 text-accent" onClick={()=>search("")}>Clear search</button>
+        </div>}
+        {items.map((item, i) => <Section key={item.terms} active={shown[i]}>{item.content}</Section>)}
     </div>;
+}
+
+// Defer native queries until first use. Keep visited panels mounted for unsaved drafts.
+function Section({ active, children }: { active: boolean; children: ReactNode }) {
+    const [visited, setVisited] = useState(active);
+    if (active && !visited) setVisited(true);
+    return visited || active ? <div hidden={!active}>{children}</div> : null;
 }

@@ -195,17 +195,71 @@ test("settings search requires every term regardless of order and case", () => {
     assert.ok(matchesSetting("", "General"));
 });
 
-import "./monthly.test.mjs";
+import { filterCandidates, selectedIndices as cleanupIndices } from "../src/utils/cleanup.ts";
+import { downloadBlob } from "../src/utils/download.ts";
 
-import "./disk.test.mjs";
+test("cleanup filtering leaves original selection order and hidden entries intact", () => {
+    const items = ["Old.log", "Temp.bin", "Later.log"].map(name => ({ name, bytes: 3, ageDays: 9 }));
+    const selection = new Set(["Later.log", "Temp.bin", "obsolete"]);
+    assert.equal(filterCandidates(items, "  "), items);
+    assert.deepEqual(filterCandidates(items, " .LOG "), [items[0], items[2]]);
+    assert.deepEqual(cleanupIndices(items, selection), [1, 2]);
+    assert.deepEqual(cleanupIndices(items, new Set()), []);
+});
 
-import "./uninstaller.test.mjs";
+test("failed download removes the link and schedules URL cleanup", t => {
+    const link = { click() { throw Error("cancelled"); }, remove: t.mock.fn() };
+    const anchor = t.mock.fn(() => link);
+    globalThis.document = { createElement: anchor, body: { appendChild: t.mock.fn() } };
+    t.after(() => { delete globalThis.document; });
+    const revoke = t.mock.method(URL, "revokeObjectURL", () => {});
+    t.mock.method(URL, "createObjectURL", () => "blob:test");
+    const timer = t.mock.method(globalThis, "setTimeout", () => {});
+    assert.throws(() => downloadBlob(new Blob(), "report.csv"), /cancelled/);
+    assert.equal(link.download, "report.csv");
+    assert.equal(link.remove.mock.callCount(), 1);
+    assert.equal(revoke.mock.callCount(), 0);
+    timer.mock.calls[0].arguments[0]();
+    assert.deepEqual(revoke.mock.calls[0].arguments, ["blob:test"]);
+});
 
-import "./cacheProfiles.test.mjs";
+import { componentRenderer } from "./renderComponent.mjs";
+import { shortcuts, sections } from "../src/utils/spritzNavigation.ts";
 
-import "./navigation.test.mjs";
+test("Spritz shares tools with the combined edition and locks navigation while busy", async t => {
+    const render = await componentRenderer(t, "/spritz/Spritz.tsx");
+    const idle = { busy: false, onBusy() {} };
+    const standalone = render(idle);
+    assert.match(standalone, /Manual updates/);
+    assert.match(standalone, /Skip to main content/);
+    assert.match(standalone, /Preview files/);
+    const expected = { Cleanup: "Preview files", Disk: "Disk analyser", Startup: "Startup manager" };
+    assert.deepEqual(shortcuts, Object.keys(expected));
+    for (const initial of shortcuts) {
+        const props = { ...idle, embedded: true, initial, onSettings() {} };
+        const html = render(props);
+        assert.ok(html.includes(expected[initial]));
+        assert.doesNotMatch(html, /Manual updates|Skip to main content/);
+        assert.equal((html.match(/aria-current="page"/g) ?? []).length, 1);
+        const locked = render({ ...props, busy: true });
+        const nav = locked.match(/<nav[^>]*>(.*?)<\/nav>/s)[1];
+        assert.equal((nav.match(/<button[^>]* disabled=""/g) ?? []).length, sections.length);
+        assert.match(locked, /aria-busy="true"/);
+    }
+});
 
-import "./resilience.test.mjs";
-import "./updateSchedule.test.mjs";
-import "./windowsTask.test.mjs";
-import "./memory.test.mjs";
+test("shared page controls hide single pages and respect first and last boundaries", async t => {
+    const render = await componentRenderer(t, "/src/components/ui/PageControls.tsx");
+    const props = { page: 0, pages: 3, onPage() {}, buttonClass: "pager" };
+    for (const pages of [0, 1]) assert.equal(render({ ...props, pages }), "");
+    const first = render(props);
+    assert.match(first, /disabled="">Previous/);
+    assert.doesNotMatch(first, /disabled="">Next/);
+    const middle = render({ ...props, page: 1, children: "Page 2" });
+    assert.doesNotMatch(middle, /disabled/);
+    assert.match(middle, /Previous.*Page 2.*Next/);
+    const last = render({ ...props, page: 2, previous: "Newer", next: "Older" });
+    assert.match(last, /disabled="">Older/);
+    assert.doesNotMatch(last, /disabled="">Newer/);
+    assert.equal((last.match(/type="button"/g) ?? []).length, 2);
+});

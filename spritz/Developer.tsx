@@ -1,3 +1,5 @@
+import { action } from "../src/components/ui/controlStyles";
+import type { ToolProps } from "../src/utils/spritzNavigation";
 import { useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { FolderSearch, PackageSearch } from "lucide-react";
@@ -20,9 +22,9 @@ const help: Record<string,string> = {
     pnpm: "pnpm store path",
     pip: "py -m pip cache info",
 };
-const button = "flex items-center gap-2 rounded-lg border border-border bg-background px-3 py-2 text-sm hover:text-accent";
+const button = "flex items-center gap-2 " + action;
 
-export default function Developer({busy, onBusy}: {busy:boolean; onBusy:(state:boolean)=>void}) {
+export default function Developer({busy, onBusy}: ToolProps) {
     const rules = useExclusions(s => s.rules);
     const [report, setReport] = useState<{project:boolean; rows:Usage[]} | null>(null);
     const [error, fail] = useState("");
@@ -43,7 +45,7 @@ export default function Developer({busy, onBusy}: {busy:boolean; onBusy:(state:b
             <button className={button} disabled={busy} aria-pressed={!logs} onClick={() => setLogs(false)}>Storage analysis</button>
             <button className={button} disabled={busy} aria-pressed={logs} onClick={() => setLogs(true)}>Clean old logs</button>
         </div>
-        {logs ? <Cleanup developer onBusy={onBusy}/> : <>
+        {logs ? <Cleanup developer busy={busy} onBusy={onBusy}/> : <>
             <Panel>
                 <h2 className="text-lg font-semibold">Developer storage</h2>
                 <p className="my-3 text-muted">Measure common package caches and build folders. This view reads file sizes only. It cannot delete projects or packages.</p>

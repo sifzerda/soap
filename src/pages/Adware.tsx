@@ -1,3 +1,4 @@
+import { control } from "../components/ui/controlStyles";
 import Recovery from "../components/scanner/Recovery";
 import { chromePlan } from "../utils/remediation";
 import catalogue from "../rules/adware.json";
@@ -21,7 +22,6 @@ interface Review {
     limited:boolean;
     items:ReviewItem[];
 }
-const control = "rounded-lg border border-border bg-background px-3 py-2 text-sm disabled:opacity-50";
 const advice = {
     Application:"Check the publisher in Windows Installed Apps. Remove only software you recognise and no longer want.",
     Extension:"Check the ID, active version and permissions in the browser’s extension manager. Disable an unfamiliar extension first.",

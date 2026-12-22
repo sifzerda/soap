@@ -188,7 +188,7 @@ impl Coordinator<'_> {
     fn submit(&mut self, path: PathBuf, size: u64) -> Result<(), String> {
         let due = self.last_update.elapsed() >= UPDATE_INTERVAL;
         if due || (self.inflight == 0 && size <= self.max_bytes) {
-            self.progress.current_file = path.to_string_lossy().into_owned();
+            path.to_string_lossy().as_ref().clone_into(&mut self.progress.current_file);
         }
         if due {
             self.publish()?;
@@ -370,7 +370,7 @@ impl Coordinator<'_> {
                     pending.push(entry.path());
                 }
                 if self.last_update.elapsed() >= UPDATE_INTERVAL {
-                    self.progress.current_file = path.to_string_lossy().into_owned();
+                    path.to_string_lossy().as_ref().clone_into(&mut self.progress.current_file);
                     self.publish()?;
                 }
             }

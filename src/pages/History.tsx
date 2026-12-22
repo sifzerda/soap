@@ -1,3 +1,4 @@
+import PageControls from "../components/ui/PageControls";
 // src/pages/History.tsx
 
 import { useEffect, useState } from "react";
@@ -57,7 +58,9 @@ export default function History() {
                 <div className="flex items-center justify-between">
                     <button className={button} disabled={!page} onClick={() => setPage(page - 1)}>Previous</button>
                     <span>Page {page + 1} of {pages}</span>
-                    <button className={button} disabled={page + 1 >= pages} onClick={() => setPage(page + 1)}>Next</button>
+                    <PageControls page={page} pages={pages} buttonClass={button} onPage={setPage}>
+                        <span>Page {page + 1} of {pages}</span>
+                    </PageControls>
                 </div>
             )}
         </div>

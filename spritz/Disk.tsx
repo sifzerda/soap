@@ -1,4 +1,5 @@
-import { useState } from "react";
+import type { ToolProps } from "../src/utils/spritzNavigation";
+import { useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { FolderSearch } from "lucide-react";
 import Panel from "../src/components/ui/Panel";
@@ -9,7 +10,7 @@ import { share, visibleRows, type DiskReport as Report } from "./diskView";
 
 const field="rounded-lg border border-border bg-background px-3 py-2 aria-pressed:text-accent aria-pressed:border-accent";
 
-export default function Disk({busy, onBusy}: {busy:boolean; onBusy:(value:boolean)=>void}) {
+export default function Disk({busy, onBusy}: ToolProps) {
     const exclusions = useCleanupExclusions(s => s.rules);
     const [report, setReport] = useState<Report | null>(null);
     const [error, setError] = useState("");
@@ -34,7 +35,9 @@ export default function Disk({busy, onBusy}: {busy:boolean; onBusy:(value:boolea
         finally { onBusy(false); }
     }
     const info = report?.summary;
-    const rows = report ? visibleRows(report,folders,category,query,order) : [];
+    const rows = useMemo(() => report ? visibleRows(report, folders, category, query, order) : [],
+        [report, folders, category, query, order]);
+    const groups = useMemo(() => report ? Object.entries(report.groups).sort((a,b)=>b[1][0]-a[1][0]) : [], [report]);
     return <div className="mx-auto max-w-5xl space-y-4">
         <Panel>
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -53,7 +56,7 @@ export default function Disk({busy, onBusy}: {busy:boolean; onBusy:(value:boolea
                 <p className="mb-4 text-sm text-muted">Logical file sizes · {info.skipped.toLocaleString()} skipped entries</p>
                 {info.partial && <p role="status" className="mb-4 font-semibold">Partial results. A scan limit was reached. Choose a smaller subfolder for more detail.</p>}
                 <h3 className="mb-3 font-semibold">Storage by file type</h3>
-                {Object.entries(report.groups).sort((a,b)=>b[1][0]-a[1][0]).map(([name,[size,count]]) =>
+                {groups.map(([name,[size,count]]) =>
                     <button key={name} aria-pressed={!folders && category===name}
                         className="mb-1 w-full rounded-lg p-2 text-left hover:bg-hover aria-pressed:bg-background aria-pressed:text-accent"
                         onClick={()=>select(false,category===name ? "" : name)}>

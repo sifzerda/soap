@@ -87,5 +87,3 @@ test("installed app sorting keeps missing values last and filters by scope", () 
     assert.equal(dateLabel("20230229"),"");
     assert.equal(dateLabel("2024-01-01"),"");
 });
-
-import "./privacy.test.mjs";

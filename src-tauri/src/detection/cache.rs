@@ -162,11 +162,21 @@ impl Cache {
                 insert.execute(params![&id[..], &digest[..], &self.scope[..], now])?;
             }
         }
-        tx.execute("DELETE FROM clean_v1 WHERE identity IN
-            (SELECT identity FROM clean_v1 ORDER BY checked DESC LIMIT -1 OFFSET ?1)", [CAP as i64])?;
+        trim_cache(&tx, CAP as i64)?;
         tx.commit()?;
         Ok(entries.len())
     }
+}
+
+// Walk the age index from the oldest end for only the excess entries.
+// The caller holds the write transaction across the count and removal.
+fn trim_cache(db: &Connection, cap: i64) -> rusqlite::Result<()> {
+    let excess = entry_count(db)? - cap;
+    if excess > 0 {
+        db.execute("DELETE FROM clean_v1 WHERE identity IN
+            (SELECT identity FROM clean_v1 ORDER BY checked, identity LIMIT ?1)", [excess])?;
+    }
+    Ok(())
 }
 
 fn entry_count(db: &Connection) -> rusqlite::Result<i64> {

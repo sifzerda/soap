@@ -1,28 +1,21 @@
+import { control } from "../ui/controlStyles";
+import PageControls from "../ui/PageControls";
 import { useEffect, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
-import { useHistoryPage } from "../../hooks/useHistoryPage";
+import { watchReport, useHistoryPage } from "../../hooks/useHistoryPage";
 import useAppStore from "../../store/useAppStore";
 import useReviews from "../../store/useReviews";
 import { recoveryCandidates, isBlocked } from "../../utils/remediation";
-import { readReport } from "../../utils/reports";
 
 import Panel from "../ui/Panel";
 import { MoveAction } from "../MoveAction";
 
-const control="rounded-lg border border-border bg-background px-3 py-2 text-sm disabled:opacity-50";
 function SavedFiles({id}:{id:number}) {
     const [files,show]=useState<ReturnType<typeof recoveryCandidates>|null>(null);
     const [error,fail]=useState("");
     const [limit,expand]=useState(20);
     const reviews=useReviews(s=>s.reviews);
 
-    useEffect(()=>{
-        let live=true;
-        invoke<string>("get_scan_report",{id}).then(raw=>{
-            if (live) show(recoveryCandidates(readReport(raw).detection));
-        }).catch(e=>{if(live)fail(String(e));});
-        return ()=>{live=false;};
-    },[id]);
+    useEffect(() => watchReport(id, report => show(recoveryCandidates(report.detection)), fail), [id]);
     if (error) return <p role="alert">{error}</p>;
     if (!files) return <p>Reading saved report…</p>;
     return <div className="mt-3 space-y-3 text-sm">
@@ -51,8 +44,8 @@ function Reports() {
                 <option value={0}>Choose a saved scan</option>
                 {data.entries.map(e=><option key={e.id} value={e.id}>#{e.id} · {new Date(e.finished).toLocaleString()} · {e.kind}{e.cancelled?" · Partial":""}</option>)}
             </select>
-            {pages>1 && <><button className={control} disabled={!page} onClick={()=>{select(0);setPage(page-1);}}>Previous</button>
-                <button className={control} disabled={page+1>=pages} onClick={()=>{select(0);setPage(page+1);}}>Next</button></>}
+            <PageControls page={page} pages={pages} buttonClass={control}
+                onPage={value => { select(0); setPage(value); }} />
         </div>
         {entry && <SavedFiles key={entry.id} id={entry.id}/>}
     </>;

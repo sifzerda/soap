@@ -110,3 +110,23 @@ fn disabled_worker_needs_no_file_storage() {
     assert!(matches!(worker.finish(), Verdict::Disabled));
     assert_eq!(worker.data.capacity(), 0);
 }
+
+#[test]
+fn sustained_medium_inputs_release_oversized_capacity_after_a_burst() {
+    let (rules, _) = compile("").unwrap();
+    let mut worker = Worker::new(Some(&rules));
+    let medium = 256 * 1024;
+    worker.begin(LIMIT as u64);
+    for _ in 0..31 {
+        worker.begin(medium);
+    }
+    worker.begin(LIMIT as u64);
+    for _ in 0..31 {
+        worker.begin(medium);
+    }
+    assert!(worker.data.capacity() >= LIMIT);
+    worker.begin(medium);
+    assert!(worker.data.capacity() >= medium as usize);
+    assert!(worker.data.capacity() < LIMIT);
+    assert!(worker.data.is_empty());
+}

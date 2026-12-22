@@ -174,3 +174,22 @@ fn connection_policy_is_applied_on_open() {
         assert_eq!(actual, expected, "{name}");
     }
 }
+
+#[test]
+fn history_totals_handle_exact_boundaries_and_empty_later_pages() {
+    let mut db = open(":memory:".into()).unwrap();
+    for i in 0..PAGE_SIZE {
+        insert(&mut db, "quick", i, i + 1, "root", REPORT).unwrap();
+    }
+    for search in ["", " QUICK "] {
+        let first = page(&mut db, search, 0).unwrap();
+        assert_eq!(first.total, PAGE_SIZE);
+        assert_eq!(first.entries.len(), PAGE_SIZE as usize);
+        assert_eq!(page(&mut db, search, 1).unwrap().total, PAGE_SIZE);
+    }
+    insert(&mut db, "quick", 30, 31, "root", REPORT).unwrap();
+    let last = page(&mut db, "quick", 1).unwrap();
+    assert_eq!(last.total, PAGE_SIZE + 1);
+    assert_eq!(last.entries.len(), 1);
+    assert_eq!(page(&mut db, "quick", u32::MAX).unwrap().total, PAGE_SIZE + 1);
+}

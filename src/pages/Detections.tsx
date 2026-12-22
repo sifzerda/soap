@@ -1,3 +1,4 @@
+import PageControls from "../components/ui/PageControls";
 // src/pages/Detection.tsx
 
 import { isScanActive } from "../utils/scanState";
@@ -62,9 +63,11 @@ export default function Detections() {
             </div>
             {pages > 1 && (
                 <div className="flex items-center justify-between">
-                    <button className={button} disabled={page === 0} onClick={() => { setSelected(null); setPage(page - 1); }}>Newer scans</button>
-                    <span className="text-xs text-muted">Page {page + 1} of {pages}</span>
-                    <button className={button} disabled={page + 1 >= pages} onClick={() => { setSelected(null); setPage(page + 1); }}>Older scans</button>
+                    <PageControls page={page} pages={pages} buttonClass={button}
+                        previous="Newer scans" next="Older scans"
+                        onPage={value => { setSelected(null); setPage(value); }}>
+                        <span className="text-xs text-muted">Page {page + 1} of {pages}</span>
+                    </PageControls>
                 </div>
             )}
             {error && <p role="alert" className="text-amber-400">History unavailable. {error}</p>}

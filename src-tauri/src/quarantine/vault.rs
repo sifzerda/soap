@@ -38,7 +38,8 @@ fn encode_record(value: &impl Serialize) -> io::Result<Vec<u8>> {
     Ok(data)
 }
 
-fn record_bytes(path: &Path) -> io::Result<Vec<u8>> {
+fn read_record(path: &Path, data: &mut Vec<u8>) -> io::Result<()> {
+    data.clear();
     let check = |meta: fs::Metadata| -> io::Result<()> {
         if !meta.is_file() || meta.len() > RECORD_LIMIT {
             return Err(reject("Expected a regular quarantine record up to 1 MiB."));
@@ -62,12 +63,11 @@ fn record_bytes(path: &Path) -> io::Result<Vec<u8>> {
     }
     let file = options.open(path)?;
     check(file.metadata()?)?;
-    let mut data = Vec::new();
-    file.take(RECORD_LIMIT + 1).read_to_end(&mut data)?;
+    file.take(RECORD_LIMIT + 1).read_to_end(data)?;
     if data.len() as u64 > RECORD_LIMIT {
         return Err(reject("Quarantine record exceeds 1 MiB."));
     }
-    Ok(data)
+    Ok(())
 }
 
 fn safe_dir(path: &Path) -> io::Result<()> {
@@ -119,6 +119,7 @@ impl Vault {
     pub fn list(&self) -> io::Result<Vec<Item>> {
         safe_dir(&self.root)?;
         let mut items = vec![];
+        let mut scratch = Vec::new();
         for entry in fs::read_dir(&self.root)? {
             let p = entry?.path();
             if p.extension().and_then(|s| s.to_str()) != Some("isolated") {
@@ -130,13 +131,18 @@ impl Vault {
                 .to_string_lossy()
                 .parse()
                 .map_err(|_| reject("Invalid quarantine identifier"))?;
-            items.push(self.read(id)?);
+            items.push(self.read_into(id, &mut scratch)?);
         }
         items.sort_by_key(|i| std::cmp::Reverse(i.time));
         Ok(items)
     }
     fn read(&self, id: Uuid) -> io::Result<Item> {
-        let item: Item = serde_json::from_slice(&record_bytes(&self.meta(id))?)?;
+        self.read_into(id, &mut Vec::new())
+    }
+
+    fn read_into(&self, id: Uuid, scratch: &mut Vec<u8>) -> io::Result<Item> {
+        read_record(&self.meta(id), scratch)?;
+        let item: Item = serde_json::from_slice(scratch)?;
         if item.id != id {
             return Err(reject("Invalid quarantine record"));
         }
@@ -147,7 +153,8 @@ impl Vault {
         self.check(&finding.path)?;
         let id = Uuid::new_v4();
         let item = Item { id, time, finding };
-        let mut record = File::create_new(self.meta(id))?;
+        let metadata_path = self.meta(id);
+        let mut record = File::create_new(&metadata_path)?;
         let result = (|| {
             record.write_all(&encode_record(&item)?)?;
             record.sync_all()?;
@@ -155,7 +162,7 @@ impl Vault {
         })();
         drop(record);
         if result.is_err() {
-            let _ = fs::remove_file(self.meta(id));
+            let _ = fs::remove_file(metadata_path);
         }
         result
     }
@@ -298,6 +305,7 @@ impl Vault {
     pub fn removals(&self) -> io::Result<Vec<Removal>> {
         safe_dir(&self.root)?;
         let mut rows = Vec::new();
+        let mut scratch = Vec::new();
         for entry in fs::read_dir(&self.root)? {
             let entry = entry?;
             let path = entry.path();
@@ -310,7 +318,8 @@ impl Vault {
             if !entry.file_type()?.is_file() {
                 continue;
             }
-            let mut row: Removal = serde_json::from_slice(&record_bytes(&path)?)?;
+            read_record(&path, &mut scratch)?;
+            let mut row: Removal = serde_json::from_slice(&scratch)?;
             row.status = status.into();
             rows.push(row);
         }

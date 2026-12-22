@@ -1,3 +1,5 @@
+import { control } from "../src/components/ui/controlStyles";
+import type { ToolProps } from "../src/utils/spritzNavigation";
 import { useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import Panel from "../src/components/ui/Panel";
@@ -5,9 +7,8 @@ import { formatBytes } from "../src/utils/formatBytes";
 import { programs, dateLabel, followUp, routeRows, profileName, type Program } from "./installedFilter";
 
 type Report = { items: Program[]; partial: boolean };
-const control = "rounded-lg border border-border bg-background px-3 py-2 text-sm disabled:opacity-50";
 
-export default function Installed({busy,onBusy,review}: {review:(name:string)=>void;busy:boolean;onBusy:(b:boolean)=>void}) {
+export default function Installed({busy,onBusy,review}: ToolProps & { review: (name: string) => void }) {
     const [report, show] = useState<Report|null>(null);
     const [query, search] = useState("");
     const [scope, filter] = useState("");
@@ -20,8 +21,14 @@ export default function Installed({busy,onBusy,review}: {review:(name:string)=>v
     const rows = useMemo(()=>routeRows(programs(report?.items ?? [],query,scope,sort),route),[report,query,scope,sort,route]);
     const state = checked && target && report ? followUp(target,report.items,report.partial) : "pending";
     const profile = target ? profileName(target.name) : "";
-    const estimated = rows.reduce((n,row)=>n+(row.bytes??0),0);
-    const unknown = rows.filter(row=>row.bytes==null).length;
+    const { estimated, unknown } = useMemo(() => {
+        let estimated = 0, unknown = 0;
+        for (const row of rows) {
+            if (row.bytes == null) unknown++;
+            else estimated += row.bytes;
+        }
+        return { estimated, unknown };
+    }, [rows]);
     async function run(item?:Program) {
         if (busy) return;
         onBusy(true);

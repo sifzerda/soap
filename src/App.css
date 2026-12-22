@@ -48,11 +48,6 @@ button:disabled {
     opacity: 0.5;
 }
 
-button:focus-visible {
-    outline: 2px solid #22d3ee;
-    outline-offset: 3px;
-}
-
 input,
 textarea,
 .selectable {
@@ -91,11 +86,6 @@ textarea,
     animation: scan-progress 1.6s ease-in-out infinite;
 }
 
-@media (prefers-reduced-motion: reduce) {
-    .scan-progress {
-        animation: none;
-    }
-}
 #soap-print { display: none; }
 @media print {
     @page { size: A4; margin: 16mm; }
@@ -114,7 +104,6 @@ textarea,
     :root { --color-muted: #a2b2c5; --color-border: #2a3848; accent-color: var(--color-accent); }
     main { container-type: inline-size; }
     main > div { max-width: 1320px; margin-inline: auto; }
-    :is(input,select,textarea,summary,a):focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
     .scan-banner {
         --signal: #45dff4;
         display: flex; align-items: center; gap: 1.3rem; padding: 1.65rem;
@@ -166,8 +155,7 @@ textarea,
         outline: 2px solid var(--color-accent); outline-offset: 2px; scroll-margin-block: .5rem;
     }
     :is(button,summary,select,input,textarea) { max-width: 100%; }
-    :is(button,summary) { overflow-wrap: anywhere; }
-    .soap-panel { overflow-wrap: anywhere; }
+    :is(button,summary), .soap-panel { overflow-wrap: anywhere; }
     .spritz-header { flex: 0 1 auto; max-height: 38vh; overflow-y: auto; }
     .spritz-header nav { min-width: 0; padding: 4px; }
     .soap-activity { color: var(--color-accent); font-size: .875rem; }
@@ -195,4 +183,14 @@ textarea,
     :is(button,input,textarea,select) { border: 1px solid ButtonText; }
     button:disabled { opacity: 1; color: GrayText; }
     button[aria-current=page], button[aria-pressed=true] { border: 2px solid Highlight; }
+}
+
+:root[data-soap-scale="110"] { font-size:110%; }
+:root[data-soap-scale="120"] { font-size:120%; }
+:root[data-soap-reduced] *,
+:root[data-soap-reduced] *::before,
+:root[data-soap-reduced] *::after {
+    transition:none !important;
+    animation:none !important;
+    scroll-behavior:auto !important;
 }

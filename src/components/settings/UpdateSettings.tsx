@@ -1,3 +1,4 @@
+import { pollWhile } from "../../utils/pollWhile";
 import { useState } from "react";
 import { due, frequency, timestamp } from "../../utils/updateSchedule";
 import { Channel, invoke } from "@tauri-apps/api/core";
@@ -49,9 +50,10 @@ export function scheduleUpdates() {
         const {busy,mode,success,attempt,release} = useUpdate.getState();
         if (!busy && !release && !isScanActive(useScanStore.getState().status) && due(mode,success,attempt,Date.now())) void request(null);
     }
-    const start = window.setTimeout(tick, 5000);
-    const timer = window.setInterval(tick, 60000);
-    return () => {window.clearTimeout(start); window.clearInterval(timer);};
+    return pollWhile(useUpdate.subscribe, () => {
+        const { mode, release } = useUpdate.getState();
+        return frequency(mode) !== "manual" && !release;
+    }, tick, { initial: 5000, interval: 60000 });
 }
 
 async function request(target: Release | null) {

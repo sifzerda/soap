@@ -9,22 +9,26 @@ pub enum Rule {
     Extension(String),
 }
 
+const MAX_EXTENSION: usize = 32;
+
 #[derive(Default)]
 pub(super) struct Exclusions {
     files: HashSet<PathBuf>,
     folders: HashSet<PathBuf>,
-    extensions: HashSet<String>,
+    extensions: HashSet<Vec<u8>>,
 }
 
 fn key(path: &Path) -> Option<PathBuf> {
     let text = path.to_str()?;
     #[cfg(windows)]
-    let text = text.replace('/', "\\");
+    let normalized = text.contains('/').then(|| text.replace('/', "\\"));
+    #[cfg(windows)]
+    let text = normalized.as_deref().unwrap_or(text);
     #[cfg(windows)]
     let text = if let Some(unc) = text.strip_prefix(r"\\?\UNC\") {
-        format!(r"\\{unc}")
+        return Some(PathBuf::from(format!(r"\\{}", unc.to_lowercase())));
     } else {
-        text.strip_prefix(r"\\?\").unwrap_or(&text).to_owned()
+        text.strip_prefix(r"\\?\").unwrap_or(text)
     };
     Some(PathBuf::from(text.to_lowercase()))
 }
@@ -39,12 +43,12 @@ impl Exclusions {
             match rule {
                 Rule::Extension(value) => {
                     let ext = value.strip_prefix('.').unwrap_or(&value);
-                    if ext.is_empty() || ext.len() > 32 || !ext.bytes().enumerate().all(|(i,b)| {
+                    if ext.is_empty() || ext.len() > MAX_EXTENSION || !ext.bytes().enumerate().all(|(i,b)| {
                         b.is_ascii_alphanumeric() || (i > 0 && matches!(b, b'_' | b'-' | b'+'))
                     }) {
                         return Err("Invalid excluded extension.");
                     }
-                    result.extensions.insert(ext.to_ascii_lowercase());
+                    result.extensions.insert(ext.as_bytes().to_ascii_lowercase());
                 }
                 Rule::File(ref value) | Rule::Folder(ref value) => {
                     let path = Path::new(value);
@@ -75,6 +79,16 @@ impl Exclusions {
     pub(super) fn file(&self, path: &Path) -> bool {
         (!self.files.is_empty() && key(path).is_some_and(|p| self.files.contains(&p)))
             || (!self.extensions.is_empty() && path.extension().and_then(|e| e.to_str())
-                .is_some_and(|e| self.extensions.contains(&e.to_ascii_lowercase())))
+                .is_some_and(|ext| {
+                    // Compiled extensions are bounded ASCII. Longer suffixes cannot match.
+                    if ext.len() > MAX_EXTENSION {
+                        return false;
+                    }
+                    let mut key = [0; MAX_EXTENSION];
+                    let bytes = &mut key[..ext.len()];
+                    bytes.copy_from_slice(ext.as_bytes());
+                    bytes.make_ascii_lowercase();
+                    self.extensions.contains(&*bytes)
+                }))
     }
 }

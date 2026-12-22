@@ -74,7 +74,7 @@ function* csvLines(entry: Entry, report: ScanProgress) {
 }
 
 export function csvBlob(entry: Entry, report: ScanProgress) {
-    const parts: Blob[] = [];
+    const parts: BlobPart[] = [];
     let chunk = "";
     for (const line of csvLines(entry, report)) {
         chunk += line;
@@ -83,13 +83,8 @@ export function csvBlob(entry: Entry, report: ScanProgress) {
             chunk = "";
         }
     }
-    return new Blob([...parts, chunk], {type:"text/csv;charset=utf-8"});
-}
-
-export function toCsv(entry: Entry, report: ScanProgress) {
-    let text = "";
-    for (const line of csvLines(entry, report)) text += line;
-    return text;
+    if (chunk) parts.push(chunk);
+    return new Blob(parts, {type:"text/csv;charset=utf-8"});
 }
 
 export function toJson(entry: Entry, report: ScanProgress) {

@@ -115,8 +115,11 @@ impl<'a> Worker<'a> {
     }
     pub fn begin(&mut self, size: u64) {
         self.data.clear();
-        // Keep capacity for bursts of large files, release it after sustained small reads.
-        if self.data.capacity() > 1024 * 1024 && (size <= 64 * 1024 || size > LIMIT as u64) {
+        // Retain large allocations through short bursts, but release them after
+        // 32 consecutive inputs using at most a quarter of the buffer.
+        let capacity = self.data.capacity();
+        let underused = size > LIMIT as u64 || size <= (capacity / 4) as u64;
+        if capacity > 1024 * 1024 && underused {
             self.small_run += 1;
             if self.small_run == 32 {
                 self.data = Vec::new();

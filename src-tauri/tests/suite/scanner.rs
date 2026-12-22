@@ -180,3 +180,30 @@ fn renamed_empty_zip_is_visible_when_the_daemon_is_disabled() {
     assert_eq!(archives["details"][0]["format"], "Zip");
     assert_eq!(archives["details"][0]["byHeader"], true);
 }
+
+#[test]
+fn extension_lookup_respects_ascii_and_full_length() {
+    use crate::scanner::exclusions::{Exclusions, Rule};
+    let rules = Exclusions::compile(vec![
+        Rule::Extension("a".repeat(32)),
+        Rule::Extension(".LoG".into()),
+    ]).unwrap();
+    assert!(rules.file(Path::new("sample.LOG")));
+    assert!(rules.file(Path::new(&format!("sample.{}", "A".repeat(32)))));
+    assert!(!rules.file(Path::new(&format!("sample.{}", "A".repeat(33)))));
+    assert!(!rules.file(Path::new("sample.lög")));
+    assert!(!rules.file(Path::new("sample")));
+}
+
+#[cfg(windows)]
+#[test]
+fn windows_exclusions_keep_verbatim_and_unc_equivalence() {
+    use crate::scanner::exclusions::{Exclusions, Rule};
+    let rules = Exclusions::compile(vec![
+        Rule::File(r"C:/Temp/file.log".into()),
+        Rule::Folder(r"\\server\share\cache".into()),
+    ]).unwrap();
+    assert!(rules.file(Path::new(r"\\?\C:\temp\FILE.LOG")));
+    assert!(rules.under_folder(Path::new(r"\\?\UNC\server\share\CACHE\child")));
+    assert!(!rules.under_folder(Path::new(r"\\server\share\cache-other")));
+}

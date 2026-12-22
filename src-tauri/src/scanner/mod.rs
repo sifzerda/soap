@@ -20,7 +20,7 @@ use tauri::{AppHandle, State, ipc::Channel};
 
 use models::{ScanOptions, ScanOrigin, ScanProgress, ScanResult, ScanType};
 
-use crate::database::history::{save_scan, timestamp};
+use crate::database::history::{save_scan, scan_roots, timestamp};
 
 /* -------------------- SCANNER STATES -------------------- */
 
@@ -98,8 +98,9 @@ pub async fn start_scan(
                 Err(reason) => (None, reason),
             }
         } else { (None, "Fresh checks") };
+        let roots = scan_roots(&targets);
         let mut progress = engine::scan(
-            targets.clone(),
+            targets,
             &guard.0,
             on_progress,
             performance,
@@ -128,7 +129,7 @@ pub async fn start_scan(
             ScanOrigin::Scheduled => format!("scheduled {kind}"),
             ScanOrigin::Manual => kind.to_owned(),
         };
-        let history_error = save_scan(&app, &label, started, finished, &targets, &progress)
+        let history_error = save_scan(&app, &label, started, finished, &roots, &progress)
             .err()
             .map(|error| error.to_string());
 

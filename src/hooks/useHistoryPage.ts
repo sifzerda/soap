@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { createReportReader } from "../utils/reportReader";
 import useScanStore from "../store/useScanStore";
 
 export interface Entry {
@@ -19,9 +20,12 @@ interface HistoryPage {
     total: number;
 }
 
+export const watchReport = createReportReader(id => invoke<string>("get_scan_report", { id }));
+
 const PAGE_SIZE = 25;
 
-export function useHistoryPage(search = "") {
+export function useHistoryPage(query = "") {
+    const search = query.trim();
     const completed = useScanStore(state => state.completedAt);
     const [page, setPage] = useState(0);
     const [revision, setRevision] = useState(0);

@@ -1,3 +1,4 @@
+import { downloadBlob } from "../../utils/download";
 import { useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type { Schedule } from "../../utils/scanSchedule";
@@ -24,12 +25,7 @@ export default function WindowsSchedule({rows}: {rows: Schedule[]}) {
             const {executable} = await invoke<{executable:string|null}>("background_settings",{setting:null,enabled:null});
             if (!executable) throw Error("Open the installed Windows release to export.");
             const xml = windowsTask(rows, executable);
-            const link = document.createElement("a");
-            const url = URL.createObjectURL(new Blob([xml], {type:"application/xml;charset=utf-8"}));
-            link.href = url;
-            link.download = "Soap-scans.xml";
-            document.body.appendChild(link);
-            try { link.click(); } finally { link.remove(); setTimeout(()=>URL.revokeObjectURL(url),60000); }
+            downloadBlob(new Blob([xml], {type:"application/xml;charset=utf-8"}), "Soap-scans.xml");
             setMessage("Download requested. Import Soap-scans.xml in Task Scheduler to activate it.");
         } catch (e) { setMessage(String(e)); }
     }

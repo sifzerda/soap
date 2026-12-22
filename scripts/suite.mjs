@@ -1,4 +1,6 @@
-import { existsSync, mkdirSync, readFileSync, copyFileSync, readdirSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { checkReleaseConfig } from "./release-config.mjs";
+import { mkdtempSync, rmSync, existsSync, mkdirSync, readFileSync, copyFileSync, readdirSync, statSync } from "node:fs";
 import { resolve, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
@@ -11,7 +13,7 @@ const execute = (cwd, file, args) => execFileSync(file, args, { cwd, stdio:"inhe
 const tauri = (cwd, ...args) => execute(cwd, process.execPath, [cli, ...args]);
 const cargo = (cwd, ...args) => execute(cwd, "cargo", [...args, "--manifest-path", "src-tauri/Cargo.toml"]);
 const mode = process.argv[2];
-if (!["dev","verify","build","combined"].includes(mode)) throw Error("Choose dev, combined, verify or build.");
+if (!["dev","verify","build","combined","frontends"].includes(mode)) throw Error("Choose dev, combined, frontends, verify or build.");
 const combined = ["--features","combined","--config","src-tauri/combined.conf.json"];
 process.env.VITE_SOAP_SUITE = mode === "combined" ? "1" : "0";
 if (mode === "combined") {
@@ -23,9 +25,23 @@ if (mode === "combined") {
         process.env.CARGO_TARGET_DIR || process.env.CARGO_BUILD_TARGET)) {
         throw Error("Use native x64 Windows and the default Cargo output folders.");
     }
+    checkReleaseConfig();
     execute(root, process.execPath, [join(root, "node_modules/typescript/bin/tsc"), "-p", "spritz"]);
     execute(spritz, process.execPath, [join(root, "node_modules/vite/bin/vite.js"), "build"]);
-    if (!existsSync(join(spritz, "src-tauri/Cargo.lock"))) cargo(spritz, "generate-lockfile");
+    if (mode !== "build") {
+        // Verify combined assets without replacing the Shield distribution.
+        const temp = mkdtempSync(join(tmpdir(), "soap-combined-"));
+        try {
+            execFileSync(process.execPath, [join(root, "node_modules/vite/bin/vite.js"),
+                "build", "--outDir", temp, "--emptyOutDir"], {
+                cwd: root, stdio: "inherit", env: { ...process.env, VITE_SOAP_SUITE: "1" },
+            });
+            if (!statSync(join(temp, "index.html")).size) throw Error("Missing combined frontend.");
+        } finally {
+            rmSync(temp, { recursive: true, force: true });
+        }
+    }
+    if (mode === "frontends") process.exit(0);
     cargo(spritz, "test", "--locked");
     cargo(spritz, "clippy", "--locked", "--all-targets");
     cargo(root, "test", "--features","combined","--locked");

@@ -1,10 +1,10 @@
+import { control } from "../ui/controlStyles";
 import { useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import Panel from "../ui/Panel";
 import useExclusions from "../../store/useExclusions";
 import { changes, filterSettings, type NetworkReport } from "../../utils/networkReview";
 
-const control="rounded-lg border border-border bg-background px-3 py-2 text-sm disabled:opacity-50";
 export default function NetworkReview() {
     const rules=useExclusions(s=>s.rules);
     const [current,show]=useState<NetworkReport|null>(null);

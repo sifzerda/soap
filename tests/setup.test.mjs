@@ -71,5 +71,3 @@ test("installer uses an interactive exact package without forcing upgrades",()=>
     assert.match(script,/clamd\.exe" daemon\s+IfFileExists .*freshclam\.exe" partial/);
     assert.match(script,/daemon:\s+IfFileExists .*freshclam\.exe" present partial/);
 });
-
-import "./maintenance.test.mjs";

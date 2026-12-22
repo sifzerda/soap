@@ -1,3 +1,4 @@
+import { componentRenderer } from "./renderComponent.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { join } from "node:path";
@@ -35,4 +36,17 @@ test("preview is read-only, backup matches and the second apply does nothing", t
     assert.equal(readFileSync(backup,"utf8"),base);
     assert.deepEqual(configure(file,true).changes,[]);
     assert.equal(readdirSync(root).length,2);
+});
+
+test("collapsed archive coverage shows totals without rendering evidence rows", async t => {
+    const render = await componentRenderer(t, "/src/components/scanner/ArchiveCoverage.tsx");
+    const data = {
+        total: 1, matches: 0, encrypted: 1, limited: 0, unchecked: 0, noMatch: 0,
+        details: [{ path: "private.zip", status: "Encrypted", format: "Zip" }],
+    };
+    const html = render({ data });
+    assert.match(html, /1 incomplete/);
+    assert.match(html, /1 of 1 recorded/);
+    assert.doesNotMatch(html, /private\.zip|<ul|<select/);
+    assert.equal(render({}), "");
 });

@@ -1,8 +1,8 @@
+import { field as control } from "../src/components/ui/controlStyles";
 import { useState } from "react";
 import Panel from "../src/components/ui/Panel";
 import { labels, preview } from "./privacy-extension/plan.mjs";
 
-const control = "rounded-lg border border-border bg-background px-3 py-2 text-sm";
 const key = "spritz.protectedOrigins.v1";
 function load() {
     try { return localStorage.getItem(key) ?? ""; } catch { return null; }

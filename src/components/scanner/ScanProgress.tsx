@@ -1,3 +1,4 @@
+import type { ScanStatus } from "../../types/app";
 import ResourceStats from "./ResourceStats";
 import EngineStatistics from "./EngineStatistics";
 import { memo } from "react";
@@ -17,17 +18,13 @@ import useScanStore from "../../store/useScanStore";
 import { formatTime } from "../../utils/formatTime";
 import { formatBytes } from "../../utils/formatBytes";
 
-export default function ScanProgress() {
-    const status = useScanStore((state) => state.status);
+export default function ScanProgress({ status }: { status: ScanStatus }) {
     const cancelling = useScanStore((state) => state.cancelling);
     const controlling = useScanStore((state) => state.controlling);
     const activeScan = useScanStore((state) => state.activeScan);
     const explorerPath = useScanStore((state) => state.explorerPath);
 
-    const cancelScan = useScanStore((state) => state.cancelScan);
-    const pauseScan = useScanStore((state) => state.pauseScan);
-    const resumeScan = useScanStore((state) => state.resumeScan);
-    const resetScan = useScanStore((state) => state.resetScan);
+    const { cancelScan, pauseScan, resumeScan, resetScan } = useScanStore.getState();
 
     const starting = useClamAVStore((s) => s.status?.starting);
     const scanning = status === "scanning";
@@ -110,7 +107,7 @@ export default function ScanProgress() {
                 )}
             </div>
 
-            <ScanDetails running={running} failed={failed} />
+            <ScanDetails running={running} failed={failed} live={scanning} />
 
             <p className="mt-6 text-xs text-amber-400">
                 Review engine coverage and skipped files before relying on this report.
@@ -138,8 +135,7 @@ const Statistic = memo(function Statistic({ label, value, icon: Icon, format }: 
     );
 });
 
-const ScanDetails = memo(function ScanDetails({ running, failed }: { running: boolean; failed: boolean }) {
-    const scanStatus = useScanStore((state) => state.status);
+const ScanDetails = memo(function ScanDetails({ running, failed, live }: { running: boolean; failed: boolean; live: boolean }) {
     const progress = useScanStore((state) => state.progress);
     const startedAt = useScanStore((state) => state.startedAt);
     const completedAt = useScanStore((state) => state.completedAt);
@@ -159,7 +155,7 @@ const ScanDetails = memo(function ScanDetails({ running, failed }: { running: bo
                 <Statistic icon={Folder} label="Directories" value={progress.directories} />
                 <Statistic icon={HardDrive} label="Total size" value={progress.totalBytes} format={formatBytes} />
                 <Statistic icon={Gauge} label="Included/sec" value={progress.filesPerSecond} />
-                <Statistic icon={Clock} label="Active duration" value={progress.elapsedMs} format={formatTime} />
+                <Statistic icon={Clock} label="Active duration" value={Math.floor(progress.elapsedMs / 1000) * 1000} format={formatTime} />
                 <Statistic icon={SkipForward} label="Skipped entries" value={progress.skipped} />
                 <Statistic icon={Fingerprint} label="Files hashed" value={progress.detection.hashed} />
                 <Statistic icon={Database} label="Data hashed" value={progress.detection.bytesHashed} format={formatBytes} />
@@ -190,7 +186,7 @@ const ScanDetails = memo(function ScanDetails({ running, failed }: { running: bo
                 </div>
             )}
 
-            <ResourceStats stats={progress.resources} live={running && scanStatus === "scanning"} />
+            <ResourceStats stats={progress.resources} live={live} />
             <EngineStatistics detection={progress.detection} />
             {!running && (
                 <>

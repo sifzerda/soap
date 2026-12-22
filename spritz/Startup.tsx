@@ -1,12 +1,13 @@
+import { control } from "../src/components/ui/controlStyles";
+import type { ToolProps } from "../src/utils/spritzNavigation";
 import { useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import Panel from "../src/components/ui/Panel";
 import { filterStartup, type StartupItem } from "./startupFilter";
 
 type Inventory = { items: StartupItem[]; partial: boolean };
-const control = "rounded-lg border border-border bg-background px-3 py-2 text-sm disabled:opacity-50";
 
-export default function Startup({ busy, onBusy }: { busy: boolean; onBusy: (value:boolean)=>void }) {
+export default function Startup({ busy, onBusy }: ToolProps) {
     const [report, show] = useState<Inventory | null>(null);
     const [query, search] = useState("");
     const [state, filter] = useState("");

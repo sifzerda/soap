@@ -16,8 +16,9 @@ export function initialiseExplorer() {
     let timer = 0;
     let unsubscribe: (() => void) | undefined;
     const wake = () => {
+        if (!active) return;
         window.clearTimeout(timer);
-        if (active) timer = window.setTimeout(drain, 100);
+        timer = window.setTimeout(drain, 100);
     };
     async function drain() {
         if (!active) return;
@@ -37,6 +38,7 @@ export function initialiseExplorer() {
             await useScanStore.getState().startScan("custom", { path, explorer: true });
             wake();
         } catch (error) {
+            if (!active) return;
             useAppStore.getState().setActivePage("scan");
             useScanStore.setState({ error: String(error) });
         } finally { reading = false; }

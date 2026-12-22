@@ -1,4 +1,3 @@
-import "./editionPolicy.test.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -61,5 +60,3 @@ test("Cargo inventory supports CRLF and requires registry checksums",()=>{
     assert.throws(()=>cargoMetadata(prefix));
     assert.equal(cargoMetadata(prefix+'checksum = "'+"a".repeat(64)+'"\r\n'),1);
 });
-
-import "./edition-manifest.test.mjs";
