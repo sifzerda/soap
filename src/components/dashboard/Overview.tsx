@@ -1,6 +1,6 @@
 import { shortcuts, type Destination } from "../../utils/spritzNavigation";
 import {createContext,useContext} from "react";
-import {ShieldCheck,Droplets} from "lucide-react";
+import ModuleBadge from "../ui/ModuleBadge";
 import useSettingsStore from "../../store/useSettingsStore";
 import useClamAVStore from "../../store/useClamAVStore";
 import useAppStore from "../../store/useAppStore";
@@ -25,7 +25,7 @@ function ShieldCard() {
     const settings=useAppStore(s=>s.openSettings);
     return (
         <section className={card}>
-            <h2 className="flex items-center gap-2 font-semibold"><ShieldCheck aria-hidden size={18} className="text-accent"/>Shield</h2>
+            <h2 className="flex items-center gap-2 font-semibold"><ModuleBadge />Shield</h2>
             <p role="status">ClamAV · {label}</p>
             {enabled && status?.running && !error && status.databaseVersion && <p className="text-xs text-muted">Database {status.databaseVersion}</p>}
             <div className="mt-auto flex gap-4">
@@ -40,8 +40,8 @@ export default function Overview() {
     const open=useContext(OpenSpritz);
     return <div className={open?"grid gap-3 md:grid-cols-2":""}>
         <ShieldCard />
-        {open && <section className={card}>
-            <h2 className="flex items-center gap-2 font-semibold"><Droplets aria-hidden size={18} className="text-accent"/>Spritz</h2>
+        {import.meta.env.VITE_SOAP_SUITE === "1" && open && <section className={card}>
+            <h2 className="flex items-center gap-2 font-semibold"><ModuleBadge spritz />Spritz</h2>
             <p>Review temporary files, storage and startup apps.</p>
             <div className="mt-auto flex flex-wrap gap-4">
                 {shortcuts.map(name=><button key={name} className={link} onClick={()=>open(name)}>{name}</button>)}

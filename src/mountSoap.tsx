@@ -1,3 +1,4 @@
+import ModulePalette from "./components/ui/ModulePalette";
 import { StrictMode, type ReactElement } from "react";
 import { createRoot } from "react-dom/client";
 import { installPreferences } from "./store/usePreferences";
@@ -9,7 +10,7 @@ export function mountSoap(app: ReactElement, options: { strict: boolean }) {
 
     const stopPreferences = installPreferences();
     const root = createRoot(container);
-    const content = <><RecoveryNotice />{app}</>;
+    const content = <><ModulePalette /><RecoveryNotice />{app}</>;
     root.render(options.strict ? <StrictMode>{content}</StrictMode> : content);
 
     if (import.meta.hot) import.meta.hot.dispose(() => {

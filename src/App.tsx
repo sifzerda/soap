@@ -1,3 +1,4 @@
+import ModuleBadge from "./components/ui/ModuleBadge";
 import SkipContent from "./components/ui/SkipContent";
 import { navigateButtons } from "./utils/navigationKeys";
 import { scheduleUpdates, useUpdate } from "./components/settings/UpdateSettings";
@@ -74,7 +75,10 @@ export default function App() {
                 <strong className="mr-5 text-lg">Soap</strong>
                 {["Shield","Spritz"].map((name,i) => <button key={name} disabled={busy || updating} aria-pressed={tools === Boolean(i)}
                     onClick={() => {setDestination("Cleanup");selectTools(Boolean(i));}}
-                    className="rounded-lg px-4 py-2 text-sm text-muted hover:bg-hover aria-pressed:bg-accent/10 aria-pressed:text-accent">{name}</button>)}
+                    className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm text-muted hover:bg-hover aria-pressed:bg-accent/10 aria-pressed:text-accent">
+                    <ModuleBadge spritz={name === "Spritz"} size={24} />
+                    {name}
+                </button>)}
             </nav>}
             {Tools && tools ? <Suspense fallback={<main id="soap-content" tabIndex={-1} className="p-6"><p role="status">Opening Spritz…</p></main>}>
                 <Tools embedded busy={busy} initial={destination} onBusy={setBusy} onSettings={()=>{

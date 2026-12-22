@@ -12,7 +12,7 @@ import Developer from "./Developer";
 import SkipContent from "../src/components/ui/SkipContent";
 import { navigateButtons } from "../src/utils/navigationKeys";
 import { useState } from "react";
-import { Droplets } from "lucide-react";
+import SpritzLogo from "../src/components/ui/SpritzLogo";
 import Browsers from "./Browsers";
 import Cleanup from "../src/pages/Cleanup";
 import ExclusionSettings from "../src/components/settings/ExclusionSettings";
@@ -62,7 +62,7 @@ export default function Spritz({ embedded, initial = "Cleanup", busy, onBusy, on
     return <div className="flex h-full min-h-0 flex-col bg-background text-heading">
         {!embedded && <SkipContent />}
         <header className="spritz-header flex flex-wrap items-center gap-3 border-b border-border bg-sidebar px-6 py-5">
-            <Droplets aria-hidden="true" className="text-accent" size={30} />
+            <SpritzLogo size={36} />
             <h1 className="text-2xl font-semibold">{!embedded && "Soap "}<span className="text-accent">Spritz</span></h1>
             {!embedded && <details className="text-sm">
                 <summary className="cursor-pointer">Manual updates</summary>

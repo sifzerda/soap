@@ -194,3 +194,7 @@ textarea,
     animation:none !important;
     scroll-behavior:auto !important;
 }
+
+/* Only module artwork uses the palette. Leave the Soap brand and system icons alone. */
+[data-module-logo="shield"] { filter: url("#soap-shield-tint"); }
+[data-module-logo="spritz"] { filter: url("#soap-spritz-tint"); }
