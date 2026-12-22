@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { pageStats, compareRows, readReport, groups, coverage, cell, toJson, toCsv } from "../src/utils/reports.ts";
+import { pageStats, compareRows, readReport, groups, coverage, cell, toJson, csvBlob, toCsv } from "../src/utils/reports.ts";
 import { INITIAL_PROGRESS as empty } from "../src/types/scanner.ts";
 
 const entry = { id:42, kind:"custom", started:1, finished:21, files:10, cancelled:true, roots:"C:/A,B", malwareCount:1, testCount:1 };
@@ -45,4 +45,17 @@ test("CSV includes a summary for zero findings and rows for stored errors and ar
     assert.equal(data.trim().split("\r\n").length,6);
     assert.ok(data.includes('"C:/A,B"'));
     assert.ok(data.includes('"Encrypted"'));
+});
+
+test("chunked CSV retains BOM, escaping, Unicode and ordering across chunks",async()=>{
+    const data={...report,errorDetails:Array.from({length:1600},(_,i)=>({path:'C:/a,"📁'+i,message:"=example"}))};
+    const blob=csvBlob(entry,data);
+    assert.ok(blob.size>131072);
+    assert.deepEqual(new Uint8Array(await blob.arrayBuffer()),new TextEncoder().encode(toCsv(entry,data)));
+});
+test("comparison keeps only scalar results",()=>{
+    const rows=compareRows(empty,report);
+    assert.equal(rows.length,8);
+    for (const row of rows) for (const field of Object.values(row))
+        assert.ok(["number","string","undefined"].includes(typeof field));
 });

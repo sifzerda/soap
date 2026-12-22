@@ -106,3 +106,13 @@ fn load_ignores_incomplete_cache_keys() {
     assert_eq!(loaded.previous.len(), 1);
     assert_eq!(loaded.candidate(&[2; 32]), Some(&[3; 32]));
 }
+
+#[test]
+fn cache_connection_uses_private_storage_settings() {
+    let temp = Temp::new();
+    let db = connect(&temp.0.join("privacy.db")).unwrap();
+    for (name, expected) in [("trusted_schema", 0), ("secure_delete", 1)] {
+        let actual: i64 = db.pragma_query_value(None, name, |row| row.get(0)).unwrap();
+        assert_eq!(actual, expected, "{name}");
+    }
+}

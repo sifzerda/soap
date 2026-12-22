@@ -79,6 +79,7 @@ pub fn hash_file(
         if &actual == previous && super::signatures::lookup(&actual).is_none()
             && super::archives::header(&prefix[..read.min(8) as usize]).is_none()
         {
+            yara.skip();
             return Ok(HashResult::Cached { bytes: read });
         }
         // Same file metadata, different content. Run every engine on this handle.

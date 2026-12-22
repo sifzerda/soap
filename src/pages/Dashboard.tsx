@@ -8,6 +8,7 @@ import { dashboardState } from "../utils/dashboard";
 import StatCard from "../components/dashboard/StatCard";
 import ScanCard from "../components/dashboard/ScanCard";
 import useAppStore from "../store/useAppStore";
+import useClamAVStore from "../store/useClamAVStore";
 import useScanStore from "../store/useScanStore";
 
 function HashedFiles() {
@@ -16,6 +17,7 @@ function HashedFiles() {
 }
 
 export default function Dashboard() {
+    const needsSetup = useClamAVStore(s => !!s.status && !s.status.installed && !s.status.running && !s.status.starting);
     const selectScan = useAppStore((state) => state.selectScan);
     const status = useScanStore((state) => state.status);
     const [count, setCount] = useState("—");
@@ -45,6 +47,10 @@ export default function Dashboard() {
     }
     return (
         <div className="space-y-5">
+            {needsSetup && !active && <div className="rounded-xl border border-border bg-background p-4 text-sm">
+                ClamAV is missing from the expected location. Open Settings → Detection to finish setup.
+                <button className="ml-3 text-accent" onClick={() => go("settings")}>Open settings</button>
+            </div>}
             <section className="scan-banner" data-tone={tone}>
                 <div className="scan-emblem" aria-hidden="true"><ScanLine size={40} strokeWidth={1.5} /></div>
                 <div className="flex-1">

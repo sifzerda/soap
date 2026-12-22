@@ -61,3 +61,90 @@ test("unfiltered review keeps the same array and preserves merged evidence", () 
         assert.equal(row.key, reviewKey(row.item, fp));
     }
 });
+
+import { filterReview } from "../src/utils/adware.ts";
+test("adware review searches evidence and separates policy from extension findings",()=>{
+    const policy={kind:"Policy",name:"Search",location:"Edge",evidence:["Managed search provider"]};
+    const extension={kind:"Extension",name:"New tab",location:"Chrome",evidence:["Search override"]};
+    const items=[policy,extension];
+    assert.deepEqual(filterReview(items,"Extension"," search "),[extension]);
+    assert.deepEqual(filterReview(items,"","EDGE"),[policy]);
+    assert.deepEqual(filterReview(items,"Application",""),[]);
+    assert.deepEqual(filterReview(items,"",""),items);
+});
+
+test("offline adware catalogue has unique names, scoped rules and source references",()=>{
+    const db=JSON.parse(readFileSync(new URL("../src/rules/adware.json",import.meta.url),"utf8"));
+    const ids=new Set(), names=new Set();
+    assert.ok(db.version >= 1 && db.entries.length >= 20);
+    for (const entry of db.entries) {
+        assert.match(entry.id,/^P\d{3}$/);
+        assert.ok(!ids.has(entry.id));
+        ids.add(entry.id);
+        assert.ok(["Application","Extension","Both"].includes(entry.scope));
+        assert.ok(["Adware","Potentially unwanted"].includes(entry.category));
+        assert.match(entry.source,/^https:\/\/www\.(microsoft\.com\/en-us\/wdsi\/threats\/|malwarebytes\.com\/blog\/detections\/)/);
+        assert.ok(entry.names.length>0);
+        for(const name of entry.names) {
+            assert.ok(name.length>=5 && name.trim()===name && !names.has(name.toLowerCase()));
+            names.add(name.toLowerCase());
+        }
+    }
+});
+test("catalogue filter keeps policy and permission-only findings separate",()=>{
+    const rule={kind:"Application",name:"Example",location:"All users",evidence:[],indicator:"P001"};
+    const policy={...rule,kind:"Policy",indicator:null};
+    assert.deepEqual(filterReview([rule,policy],"","",true),[rule]);
+    assert.deepEqual(filterReview([rule,policy],"","p001"),[rule]);
+    assert.deepEqual(filterReview([rule,policy],"Policy","",true),[]);
+});
+
+test("Firefox review separates saved state, other browsers and catalogue matches",()=>{
+    const active={kind:"Extension",name:"A",location:"Firefox",evidence:["proxy"],firefox:"Active"};
+    const disabled={...active,firefox:"Disabled",indicator:"P001"};
+    const unknown={...active,firefox:"Unknown"};
+    const inactive={...active,firefox:"Inactive"};
+    const other={...active,firefox:null,location:"Edge"};
+    const rows=[active,disabled,unknown,inactive,other];
+    assert.deepEqual(filterReview(rows,"","",false,"all"),rows.slice(0,4));
+    assert.deepEqual(filterReview(rows,"","PROXY",false,"Active"),[active]);
+    assert.deepEqual(filterReview(rows,"","",true,"all"),[disabled]);
+    assert.deepEqual(filterReview(rows,"","",false,"Unknown"),[unknown]);
+    assert.deepEqual(filterReview(rows,"","",false,"Inactive"),[inactive]);
+    assert.deepEqual(filterReview(rows,"",""),rows);
+});
+
+import {filterLaunches} from "../src/utils/launchReview.ts";
+test("launch review keeps disabled tasks, missing files and unresolved startup entries separate",()=>{
+    const task={name:"Updater",source:"Task",enabled:false,state:"Missing",path:"C:\\Old.exe",indicator:null,reasons:["File missing"]};
+    const entry={name:"Link",source:"User",enabled:null,state:"Unknown",path:null,indicator:null,reasons:[]};
+    const items=[task,entry];
+    for (const mode of ["flags","missing","tasks"]) assert.deepEqual(filterLaunches(items,mode,"OLD"),[task]);
+    for (const mode of ["startup","unknown"]) assert.deepEqual(filterLaunches(items,mode,""),[entry]);
+    assert.deepEqual(filterLaunches(items,"flags","Link"),[]);
+    assert.deepEqual(filterLaunches(items,"all",""),items);
+});
+
+test("task helper reads local action paths without requesting arguments or changing tasks",()=>{
+    const script=readFileSync(new URL("../src-tauri/src/scanner/read_tasks.ps1",import.meta.url),"utf8");
+    assert.match(script,/\$service\.Connect\(\)/);
+    assert.match(script,/\$action\.Path/);
+    assert.doesNotMatch(script,/\.Arguments\b|\.Run\(|\.DeleteTask\(|\.RegisterTask|Invoke-Expression|Start-Process|\.Enabled\s*=/i);
+    const spritz=readFileSync(new URL("../spritz/src-tauri/permissions/spritz.json",import.meta.url),"utf8");
+    assert.ok(!spritz.includes("review_launches"));
+});
+
+import {changes,filterSettings} from "../src/utils/networkReview.ts";
+test("network changes compare displayed destinations and ignore ordering",()=>{
+    const a={group:"Browser",scope:"Edge",field:"Search",value:"https://example.org",note:"Managed",review:false};
+    const b={...a,group:"DNS",field:"Static",value:"127.0.0.1",review:true};
+    const report={rows:[a,b],skipped:0,limited:false};
+    assert.deepEqual(changes(report,{...report,rows:[b,a]}),{added:[],removed:[]});
+    const c={...b,value:"::1"};
+    assert.deepEqual(changes(report,{...report,rows:[a,c]}),{added:[c],removed:[b]});
+    assert.equal(changes({...report,skipped:1},report),null);
+    assert.equal(changes(report,{...report,limited:true}),null);
+    assert.deepEqual(filterSettings(report.rows,"DNS","STATIC",true),[b]);
+    assert.deepEqual(filterSettings(report.rows,"Browser","",true),[]);
+});
+import "./recovery.test.mjs";

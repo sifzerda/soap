@@ -40,3 +40,36 @@ test("generated managed configuration agrees with the archive profile", () => {
     const template = code.match(/"\{common\}(TCPAddr.*?)LogFile/)[1].replaceAll("\\n","\n");
     assert.deepEqual(plan(template).changes,[]);
 });
+
+import { installationState, definitionIssues } from "../src/utils/clamSetup.ts";
+
+test("never treat a one-binary installation as a fresh installation",()=>{
+    assert.equal(installationState(base),"installed");
+    assert.equal(installationState({...base,daemon:false,updater:false}),"missing");
+    for (const field of ["daemon","updater"]) assert.equal(installationState({...base,[field]:false}),"partial");
+});
+test("definition guidance identifies both missing and unreadable databases",()=>{
+    assert.deepEqual(definitionIssues(defs),[]);
+    assert.deepEqual(definitionIssues({...defs,missing:["main"],invalid:["daily.cld"]}),
+        ["Missing databases · main","Unreadable databases · daily.cld"]);
+    assert.deepEqual(definitionIssues({...defs,daily:null}),["Daily database version unavailable."]);
+});
+const suiteFile = name => readFileSync(new URL("../installer/"+name,import.meta.url),"utf8").replaceAll("\r","");
+test("ClamAV requires explicit selection and Shield after the Soap install",()=>{
+    const suite=suiteFile("Suite.nsi");
+    assert.match(suite,/Section \/o "ClamAV .*SEC_CLAM/);
+    assert.match(suite,/SEC_SHIELD\}\s+\$\{AndIf\} .*SEC_CLAM\}\s+Call InstallOptionalClam/);
+    assert.match(suite,/SEC_CLAM\}\s+\$\{AndIfNot\} .*SEC_SHIELD\}\s+MessageBox[^\n]+\s+Abort/);
+    assert.equal(suite.match(/Call InstallOptionalClam/g)?.length,1);
+    assert.ok(suite.indexOf("Call InstallOptionalClam")>suite.indexOf("!insertmacro InstallApp Spritz"));
+});
+test("installer uses an interactive exact package without forcing upgrades",()=>{
+    const script=suiteFile("ClamAV.nsh");
+    assert.match(script,/IfSilent done/);
+    assert.match(script,/ExecWait .*WindowsApps\\winget\.exe" install --id Cisco\.ClamAV --exact --source winget --interactive --no-upgrade/);
+    assert.doesNotMatch(script,/--silent|--force|--accept-|--ignore-security|\bDelete\b|\bRMDir\b/i);
+    assert.match(script,/clamd\.exe" daemon\s+IfFileExists .*freshclam\.exe" partial/);
+    assert.match(script,/daemon:\s+IfFileExists .*freshclam\.exe" present partial/);
+});
+
+import "./maintenance.test.mjs";

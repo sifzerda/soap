@@ -1,0 +1,195 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "id": "P001",
+      "names": [
+        "WebCake"
+      ],
+      "scope": "Both",
+      "category": "Adware",
+      "source": "https://www.microsoft.com/en-us/wdsi/threats/malware-encyclopedia-description?name=Adware%3AWin32%2FWebCake"
+    },
+    {
+      "id": "P002",
+      "names": [
+        "Yontoo",
+        "Yontoo Layers"
+      ],
+      "scope": "Both",
+      "category": "Adware",
+      "source": "https://www.microsoft.com/en-us/wdsi/threats/malware-encyclopedia-description?name=Adware%3AMSIL%2FYontoo"
+    },
+    {
+      "id": "P003",
+      "names": [
+        "Ask Toolbar",
+        "Ask.com Toolbar"
+      ],
+      "scope": "Both",
+      "category": "Potentially unwanted",
+      "source": "https://www.malwarebytes.com/blog/detections/pup-optional-ask"
+    },
+    {
+      "id": "P004",
+      "names": [
+        "PremierOpinion"
+      ],
+      "scope": "Application",
+      "category": "Adware",
+      "source": "https://www.malwarebytes.com/blog/detections/adware-premieropinion"
+    },
+    {
+      "id": "P005",
+      "names": [
+        "Search Encrypt",
+        "SearchEncrypt"
+      ],
+      "scope": "Both",
+      "category": "Adware",
+      "source": "https://www.malwarebytes.com/blog/detections/adware-searchencrypt"
+    },
+    {
+      "id": "P006",
+      "names": [
+        "Custom Search Bar",
+        "CustomSearchBar"
+      ],
+      "scope": "Extension",
+      "category": "Potentially unwanted",
+      "source": "https://www.malwarebytes.com/blog/detections/pup-optional-customsearchbar"
+    },
+    {
+      "id": "P007",
+      "names": [
+        "Wave Browser",
+        "WaveBrowser"
+      ],
+      "scope": "Application",
+      "category": "Potentially unwanted",
+      "source": "https://www.malwarebytes.com/blog/detections/pup-optional-wave"
+    },
+    {
+      "id": "P008",
+      "names": [
+        "SweetPacks",
+        "SweetPacks Toolbar"
+      ],
+      "scope": "Both",
+      "category": "Potentially unwanted",
+      "source": "https://www.malwarebytes.com/blog/detections/pup-optional-sweetpacks"
+    },
+    {
+      "id": "P009",
+      "names": [
+        "Crossrider"
+      ],
+      "scope": "Both",
+      "category": "Potentially unwanted",
+      "source": "https://www.malwarebytes.com/blog/detections/pup-optional-crossrider"
+    },
+    {
+      "id": "P010",
+      "names": [
+        "Mindspark Toolbar"
+      ],
+      "scope": "Both",
+      "category": "Potentially unwanted",
+      "source": "https://www.malwarebytes.com/blog/detections/pup-optional-mindspark"
+    },
+    {
+      "id": "P011",
+      "names": [
+        "SaveFrom.net Helper"
+      ],
+      "scope": "Extension",
+      "category": "Adware",
+      "source": "https://www.malwarebytes.com/blog/detections/adware-savefrom"
+    },
+    {
+      "id": "P012",
+      "names": [
+        "RelevantKnowledge"
+      ],
+      "scope": "Application",
+      "category": "Potentially unwanted",
+      "source": "https://www.malwarebytes.com/blog/detections/pup-optional-relevantknowledge"
+    },
+    {
+      "id": "P013",
+      "names": [
+        "OneUpdater"
+      ],
+      "scope": "Application",
+      "category": "Potentially unwanted",
+      "source": "https://www.malwarebytes.com/blog/detections/pup-optional-oneupdater"
+    },
+    {
+      "id": "P014",
+      "names": [
+        "Segurazo",
+        "Segurazo Antivirus"
+      ],
+      "scope": "Application",
+      "category": "Potentially unwanted",
+      "source": "https://www.malwarebytes.com/blog/detections/pup-optional-segurazo"
+    },
+    {
+      "id": "P015",
+      "names": [
+        "Restoro"
+      ],
+      "scope": "Application",
+      "category": "Potentially unwanted",
+      "source": "https://www.malwarebytes.com/blog/detections/pup-optional-restoro"
+    },
+    {
+      "id": "P016",
+      "names": [
+        "ByteFence",
+        "ByteFence Anti-Malware"
+      ],
+      "scope": "Application",
+      "category": "Potentially unwanted",
+      "source": "https://www.malwarebytes.com/blog/detections/pup-optional-bytefence"
+    },
+    {
+      "id": "P017",
+      "names": [
+        "Driver Tonic",
+        "DriverTonic"
+      ],
+      "scope": "Application",
+      "category": "Potentially unwanted",
+      "source": "https://www.malwarebytes.com/blog/detections/pup-optional-drivertonic"
+    },
+    {
+      "id": "P018",
+      "names": [
+        "WinZip Driver Updater"
+      ],
+      "scope": "Application",
+      "category": "Potentially unwanted",
+      "source": "https://www.malwarebytes.com/blog/detections/pup-optional-winzipdriverupdater"
+    },
+    {
+      "id": "P019",
+      "names": [
+        "Advanced SystemCare",
+        "Advanced System Care"
+      ],
+      "scope": "Application",
+      "category": "Potentially unwanted",
+      "source": "https://www.malwarebytes.com/blog/detections/pup-optional-advancedsystemcare"
+    },
+    {
+      "id": "P020",
+      "names": [
+        "Reimage Repair"
+      ],
+      "scope": "Application",
+      "category": "Potentially unwanted",
+      "source": "https://www.malwarebytes.com/blog/detections/pup-optional-reimage"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "minimum_chrome_version": "110",
+  "name": "Soap Shield Recovery",
+  "description": "Review a Shield catalogue match, disable it with confirmation and restore its previous enabled state.",
+  "version": "1.0.0",
+  "incognito": "not_allowed",
+  "optional_permissions": ["management"],
+  "action": {"default_title": "Soap Shield Recovery"},
+  "background": {"service_worker":"open.js"},
+  "content_security_policy": {"extension_pages":"default-src 'none'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"}
+}

@@ -17,10 +17,19 @@ thiserror = "2"
 uuid = { version = "1", features = ["v4"] }
 
 [target.'cfg(windows)'.dependencies]
+winreg = "0.56"
 trash = "5.4"
-windows-sys = { version = "0.61", features = ["Win32_UI_Shell", "Win32_Storage_FileSystem", "Win32_Foundation", "Win32_System_Diagnostics_ToolHelp"] }
+windows-sys = { version = "0.61", features = [
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_Storage_FileSystem",
+    "Win32_Foundation",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_SystemInformation"
+] }
 
 [profile.release]
+opt-level = 3
+codegen-units = 16
+lto = "thin"
 strip = true
-codegen-units = 1
-lto = true

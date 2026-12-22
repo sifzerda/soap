@@ -11,16 +11,16 @@ export default function Compare({ entry, report }: { entry: Entry; report: ScanP
     const [search, setSearch] = useState("");
     const {data, page, pages, setPage, error} = useHistoryPage(search);
     const [other, setOther] = useState<Entry>();
-    const [saved,setSaved] = useState<ScanProgress>();
+    const [saved,setSaved] = useState<ReturnType<typeof compareRows>>();
     const [failure,setFailure] = useState("");
     useEffect(() => {
         if (!other) return;
         let live = true;
-        invoke<string>("get_scan_report",{id:other.id}).then(readReport).then(row => {
-            if (live) setSaved(row);
+        invoke<string>("get_scan_report",{id:other.id}).then(raw => {
+            if (live) setSaved(compareRows(report,readReport(raw)));
         }).catch(e => { if (live) setFailure(String(e)); });
         return () => { live = false; };
-    },[other]);
+    },[other, report]);
     const choose = (row?: Entry) => { setOther(row); setSaved(undefined); setFailure(""); };
     return <div className="mt-3 space-y-3">
         <div className="flex flex-wrap gap-2">
@@ -44,7 +44,7 @@ export default function Compare({ entry, report }: { entry: Entry; report: ScanP
                 <p className="text-amber-400">These scans differ in scope or include partial results. Compare performance with care.</p>}
             <table className="w-full text-right text-xs tabular-nums">
                 <thead><tr><th className="text-left">Metric</th><th>#{entry.id}</th><th>#{other.id}</th><th>Difference</th></tr></thead>
-                <tbody>{compareRows(report,saved).map(row => <tr className="border-t border-border" key={row.name}>
+                <tbody>{saved.map(row => <tr className="border-t border-border" key={row.name}>
                     <th className="py-2 text-left font-normal">{row.name}</th><td>{number(row.current)}</td><td>{number(row.other)}</td>
                     <td>{row.delta != null && row.delta > 0 ? "+" : ""}{number(row.delta)}</td>
                 </tr>)}</tbody>

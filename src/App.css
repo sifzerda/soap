@@ -152,3 +152,47 @@ textarea,
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+@media screen {
+    .soap-skip {
+        position: fixed; z-index: 100; inset: 10px auto auto 10px;
+        transform: translateY(-180%); padding: .75rem 1rem; border-radius: .6rem;
+        background: var(--color-heading); color: var(--color-background); font-weight: 600;
+    }
+    .soap-skip:focus { transform: none; }
+    #soap-content:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -3px; }
+    #soap-content { scroll-padding-block: 1rem; }
+    :is(button,input,select,textarea,summary,a):focus-visible {
+        outline: 2px solid var(--color-accent); outline-offset: 2px; scroll-margin-block: .5rem;
+    }
+    :is(button,summary,select,input,textarea) { max-width: 100%; }
+    :is(button,summary) { overflow-wrap: anywhere; }
+    .soap-panel { overflow-wrap: anywhere; }
+    .spritz-header { flex: 0 1 auto; max-height: 38vh; overflow-y: auto; }
+    .spritz-header nav { min-width: 0; padding: 4px; }
+    .soap-activity { color: var(--color-accent); font-size: .875rem; }
+    .soap-activity:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; }
+    nav button[aria-current=page], nav button[aria-pressed=true], .settings-bar button[aria-pressed=true] {
+        font-weight: 600; text-decoration: underline; text-underline-offset: .28em;
+    }
+    .shield-footer, .shield-footer > div { flex-wrap: wrap; row-gap: .25rem; }
+    @container (width < 620px) {
+        .soap-panel { padding: 1rem; }
+        .soap-panel :is(input[type=search],select) { min-width: 0; }
+    }
+}
+@media screen and (max-width: 900px) {
+    .spritz-header, .shield-header, #soap-content { padding: .875rem; }
+    .spritz-header { gap: .4rem; }
+    .spritz-header nav { margin-left: 0; }
+    .spritz-header nav button { padding: .45rem .65rem; }
+    .shield-header { flex-wrap: wrap; gap: .35rem; }
+    .shield-footer { padding: .4rem .75rem; }
+    .shield-footer > div { column-gap: .75rem; }
+}
+@media screen and (forced-colors: active) {
+    :is(button,input,select,textarea,summary,a):focus-visible, #soap-content:focus-visible { outline-color: Highlight; }
+    :is(button,input,textarea,select) { border: 1px solid ButtonText; }
+    button:disabled { opacity: 1; color: GrayText; }
+    button[aria-current=page], button[aria-pressed=true] { border: 2px solid Highlight; }
+}

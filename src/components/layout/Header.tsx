@@ -9,10 +9,10 @@ export default function Header() {
     const page = NAVIGATION.find((item) => item.id === activePage);
 
     return (
-        <header className="flex min-h-20 gap-4 shrink-0 items-center justify-between border-b border-border px-8">
+        <header className="shield-header flex min-h-20 gap-4 shrink-0 items-center justify-between border-b border-border px-8">
             <div>
                 
-                <h1 className="text-2xl font-semibold tracking-tight">{page?.label}</h1>
+                <h1 id="shield-title" aria-live="polite" aria-atomic="true" className="text-2xl font-semibold tracking-tight">{page?.label}</h1>
                 <p className="mt-1 text-sm text-muted">{page?.description}</p>
             
             </div>

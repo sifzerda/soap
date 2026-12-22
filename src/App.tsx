@@ -1,3 +1,6 @@
+import SkipContent from "./components/ui/SkipContent";
+import { navigateButtons } from "./utils/navigationKeys";
+import { scheduleUpdates, useUpdate } from "./components/settings/UpdateSettings";
 import { initialiseBackground } from "./store/background";
 import { initialiseExplorer } from "./store/explorer";
 import { initialiseSchedules } from "./store/useSchedules";
@@ -14,11 +17,12 @@ import Header from "./components/layout/Header";
 import StatusBar from "./components/layout/StatusBar";
 
 import Dashboard from "./pages/Dashboard";
-import Scan from "./pages/Scan";
-import Detections from "./pages/Detections";
-import Quarantine from "./pages/Quarantine";
-import History from "./pages/History";
-import Settings from "./pages/Settings";
+const Scan = lazy(() => import("./pages/Scan"));
+const Adware = lazy(() => import("./pages/Adware"));
+const Detections = lazy(() => import("./pages/Detections"));
+const Quarantine = lazy(() => import("./pages/Quarantine"));
+const History = lazy(() => import("./pages/History"));
+const Settings = lazy(() => import("./pages/Settings"));
 
 import useAppStore from "./store/useAppStore";
 
@@ -30,12 +34,14 @@ const PAGES: Record<Page, ComponentType> = {
     dashboard: Dashboard,
     scan: Scan,
     detections: Detections,
+    adware: Adware,
     quarantine: Quarantine,
     history: History,
     settings: Settings,
 };
 
 export default function App() {
+    useEffect(scheduleUpdates, []);
     useEffect(initialiseEngine, []);
     useEffect(scheduleDefinitions, []);
     useEffect(initialiseSchedules, []);
@@ -44,6 +50,8 @@ export default function App() {
     const activePage = useAppStore((state) => state.activePage);
     const ActivePage = PAGES[activePage];
     const [tools, selectTools] = useState(false);
+    const updating = useUpdate(s => s.installing);
+    const available = useUpdate(s => s.release?.[0]);
     const [busy, setBusy] = useState(false);
     useEffect(() => {
         if (!Tools) return;
@@ -54,14 +62,18 @@ export default function App() {
 
     return (
         <div className="flex h-screen w-screen flex-col overflow-hidden bg-background text-heading">
-            {Tools && <nav aria-label="Soap modules" className="flex shrink-0 items-center gap-2 border-b border-border bg-sidebar px-5 py-2">
+            <SkipContent />
+            {available && !tools && activePage !== "settings" && <div role="status" className="bg-panel px-5 py-2 text-sm">
+                Soap {available} is available. <button className="underline" onClick={()=>useAppStore.getState().setActivePage("settings")}>Review in Settings</button>
+            </div>}
+            {Tools && <nav onKeyDown={navigateButtons} aria-label="Soap modules" className="flex flex-wrap shrink-0 items-center gap-2 border-b border-border bg-sidebar px-5 py-2">
                 <img src="/soap-dispenser.png" alt="" width={22} height={22} />
                 <strong className="mr-5 text-lg">Soap</strong>
-                {["Shield","Spritz"].map((name,i) => <button key={name} disabled={busy} aria-pressed={tools === Boolean(i)}
+                {["Shield","Spritz"].map((name,i) => <button key={name} disabled={busy || updating} aria-pressed={tools === Boolean(i)}
                     onClick={() => selectTools(Boolean(i))}
                     className="rounded-lg px-4 py-2 text-sm text-muted hover:bg-hover aria-pressed:bg-accent/10 aria-pressed:text-accent">{name}</button>)}
             </nav>}
-            {Tools && tools ? <Suspense fallback={<p className="p-6">Opening Spritz…</p>}>
+            {Tools && tools ? <Suspense fallback={<main id="soap-content" tabIndex={-1} className="p-6"><p role="status">Opening Spritz…</p></main>}>
                 <Tools embedded onBusy={setBusy} />
             </Suspense> : <div className="flex min-h-0 flex-1">
             <Sidebar />
@@ -69,8 +81,10 @@ export default function App() {
             <div className="flex min-w-0 flex-1 flex-col">
                 <Header />
 
-                <main key={activePage} className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
-                    <ActivePage />
+                <main id="soap-content" aria-labelledby="shield-title" tabIndex={-1} key={activePage} className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+                    <Suspense fallback={<p role="status">Opening page…</p>}>
+                        <ActivePage />
+                    </Suspense>
                 </main>
 
                 <StatusBar />

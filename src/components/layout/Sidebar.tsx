@@ -1,6 +1,7 @@
 // src/components/layout/Sidebar.tsx
 
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { navigateButtons } from "../../utils/navigationKeys";
 import { NAVIGATION } from "../../constants/navigation";
 import useAppStore from "../../store/useAppStore";
 
@@ -22,7 +23,7 @@ export default function Sidebar() {
                 )}
             </div>}
 
-            <nav aria-label="Main" className="flex min-h-0 overflow-y-auto flex-1 flex-col gap-1.5 px-3 pt-5">
+            <nav id="shield-nav" aria-label="Shield" data-axis="vertical" onKeyDown={navigateButtons} className="flex min-h-0 overflow-y-auto flex-1 flex-col gap-1.5 px-3 pt-5">
                 {NAVIGATION.map(({ id, label, icon: Icon }) => {
                     const active = activePage === id;
 
@@ -51,6 +52,8 @@ export default function Sidebar() {
 
             <div className="border-t border-border p-3">
                 <button
+                    aria-expanded={!collapsed}
+                    aria-controls="shield-nav"
                     onClick={toggleSidebar}
                     aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
                     className="flex h-11 w-full items-center gap-3 rounded-lg px-4 text-sm text-muted hover:bg-hover hover:text-heading"

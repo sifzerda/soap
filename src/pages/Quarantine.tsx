@@ -1,6 +1,7 @@
 // src/pages/Quarantine.tsx
 
-import { useEffect, useRef, useState } from "react";
+import PagedRows from "../components/ui/PagedRows";
+import { useMemo, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import Panel from "../components/ui/Panel";
 import { MoveAction } from "../components/MoveAction";
@@ -55,7 +56,8 @@ function Actions({ item, refresh }: { item: Item; refresh: () => void }) {
 
 export default function Quarantine() {
     const [items, setItems] = useState<Item[] | null>(null);
-    const [history, setHistory] = useState<Removal[]>([]);
+    const [expanded, expand] = useState(false);
+    const [history, setHistory] = useState<Removal[] | null>(null);
     const [days, setDays] = useState(() => reviewInterval(localStorage.getItem(key)));
     const [error, setError] = useState("");
     const [logError, setLogError] = useState("");
@@ -69,7 +71,8 @@ export default function Quarantine() {
     const stopped = useRef(false);
     const locked = useRef(false);
     const busy = progress !== null;
-    const chosen = items?.filter(item => selected.includes(item.id)) ?? [];
+    const selectedIds = useMemo(() => new Set(selected), [selected]);
+    const chosen = useMemo(() => items?.filter(item => selectedIds.has(item.id)) ?? [], [items, selectedIds]);
     const due = items?.filter(item => reviewDue(item.time, days)) ?? [];
     useEffect(() => () => { stopped.current = true; }, []);
 
@@ -102,22 +105,23 @@ export default function Quarantine() {
     useEffect(() => {
         let active = true;
         setError("");
-        setLogError("");
         setItems(null);
-        setHistory([]);
         invoke<Item[]>("list_quarantine").then(rows => {
             if (active) setItems(rows);
-        }).catch(reason => { if (active) setError(String(reason)); }).then(async () => {
-            if (!active) return;
-            try {
-                const rows = await invoke<Removal[]>("removal_history");
-                if (active) setHistory(rows);
-            } catch (reason) {
-                if (active) setLogError(String(reason));
-            }
-        });
+        }).catch(reason => { if (active) setError(String(reason)); });
         return () => { active = false; };
     }, [revision]);
+
+    useEffect(() => {
+        setHistory(null);
+        setLogError("");
+        if (!expanded) return;
+        let active = true;
+        invoke<Removal[]>("removal_history").then(rows => {
+            if (active) setHistory(rows);
+        }).catch(reason => { if (active) setLogError(String(reason)); });
+        return () => { active = false; };
+    }, [expanded, revision]);
 
     return <Panel className="space-y-4 p-5 text-sm">
         <div className="flex justify-between">
@@ -139,7 +143,7 @@ export default function Quarantine() {
             <div className="flex flex-wrap items-center gap-3">
                 <strong>{chosen.length} selected · {due.length} due for review</strong>
                 {!busy && !action && <>
-                    <button className="text-accent" onClick={() => setSelected(items.map(i => i.id))}>Select all</button>
+                    <button className="text-accent" onClick={() => setSelected(items.map(i => i.id))}>Select all ({items.length})</button>
                     {!!due.length && <button className="text-accent" onClick={() => setSelected(due.map(i => i.id))}>Select due</button>}
                     {!!chosen.length && <button onClick={() => setSelected([])}>Clear</button>}
                 </>}
@@ -172,9 +176,9 @@ export default function Quarantine() {
                 <li key={index} className={row.ok ? "text-muted" : "text-amber-400"}><bdi>{row.path}</bdi> · {row.message}</li>)}</ul>
             <button className="text-accent" onClick={() => { setResults([]); setSummary(""); }}>Dismiss</button>
         </div>}
-        {items?.map(item => <article key={item.id} className="space-y-2 break-all rounded-lg border border-border bg-background p-4">
+        {items && <PagedRows key={revision} rows={items} label="Quarantined files">{item => <article key={item.id} className="space-y-2 break-all rounded-lg border border-border bg-background p-4">
             <label className="inline-flex items-center gap-3">
-                <input type="checkbox" disabled={busy || !!action} checked={selected.includes(item.id)}
+                <input type="checkbox" disabled={busy || !!action} checked={selectedIds.has(item.id)}
                     aria-label={"Select " + item.finding.path}
                     onChange={e => setSelected(e.target.checked ? [...selected, item.id] : selected.filter(id => id !== item.id))} />
                 <strong>{item.finding.name}</strong>
@@ -184,15 +188,16 @@ export default function Quarantine() {
             <p className="selectable"><bdi>{item.finding.path}</bdi></p>
             <p className="selectable font-mono text-xs text-muted">SHA-256 · {item.finding.hash}</p>
             {!selected.length && <Actions item={item} refresh={() => refresh()} />}
-        </article>)}
-        <details className="border-t border-border pt-4">
-            <summary className="cursor-pointer font-semibold">Removal history ({history.length})</summary>
+        </article>}</PagedRows>}
+        <details className="border-t border-border pt-4" onToggle={e => expand(e.currentTarget.open)}>
+            <summary className="cursor-pointer font-semibold">Removal history{history && " ("+history.length+")"}</summary>
             {logError && <p role="alert">{logError}</p>}
-            {history.map(({ item, time, status }) => <div key={item.id + "-" + time} className="selectable mt-3 space-y-1 break-all">
+            {expanded && !history && !logError && <p role="status">Loading history…</p>}
+            {expanded && history && <PagedRows rows={history} label="Removal history">{({ item, time, status }) => <div key={item.id + "-" + time} className="selectable mt-3 space-y-1 break-all">
                 <strong>{status} · {new Date(time).toLocaleString()}</strong>
                 <p>{item.finding.name} · <bdi>{item.finding.path}</bdi></p>
                 <p className="font-mono text-xs text-muted">{item.finding.hash}</p>
-            </div>)}
+            </div>}</PagedRows>}
         </details>
     </Panel>;
 }

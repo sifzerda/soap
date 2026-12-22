@@ -4,6 +4,10 @@ pub mod cleanup;
 mod engine;
 mod resources;
 mod exclusions;
+pub mod adware;
+mod startup_sources;
+pub mod launches;
+pub mod network;
 pub mod models;
 mod targets;
 

@@ -81,3 +81,32 @@ fn small_files_release_large_buffers_without_losing_matches() {
     worker.push(marker);
     assert!(matches!(worker.finish(), Verdict::Checked(names) if names == ["Soap_Demo"]));
 }
+
+#[test]
+fn deferred_scanner_survives_cache_and_exclusion_transitions() {
+    let (rules, _) = compile("").unwrap();
+    let mut worker = Worker::new(Some(&rules));
+    worker.begin(LIMIT as u64 + 1);
+    assert!(matches!(worker.finish(), Verdict::Excluded));
+    assert!(worker.scanner.is_none());
+    worker.begin(LIMIT as u64);
+    for _ in 0..32 {
+        worker.skip();
+    }
+    assert!(worker.scanner.is_none());
+    assert_eq!(worker.data.capacity(), 0);
+    let marker = b"SOAP-YARAX-SAFE-TEST-2026";
+    worker.begin(marker.len() as u64);
+    worker.push(marker);
+    assert!(matches!(worker.finish(), Verdict::Checked(names) if names == ["Soap_Demo"]));
+    assert!(worker.scanner.is_some());
+}
+
+#[test]
+fn disabled_worker_needs_no_file_storage() {
+    let mut worker = Worker::new(None);
+    worker.begin(LIMIT as u64);
+    worker.push(b"abc");
+    assert!(matches!(worker.finish(), Verdict::Disabled));
+    assert_eq!(worker.data.capacity(), 0);
+}

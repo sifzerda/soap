@@ -77,6 +77,11 @@ pub fn settings(
     };
     let flags = FLAGS.load(Ordering::Acquire);
     Ok(Preferences {
+        executable: if cfg!(debug_assertions) {
+            None
+        } else {
+            std::env::current_exe().ok().and_then(|p| p.into_os_string().into_string().ok())
+        },
         available,
         minimise: flags & MIN != 0,
         close: flags & CLOSE != 0,

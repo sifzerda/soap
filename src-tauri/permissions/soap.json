@@ -6,11 +6,13 @@
       "commands": {
         "allow": [
           "background_settings",
+          "schedule_task",
           "cancel_scan",
           "control_engine",
           "definition_status",
           "explorer_menu",
           "get_clamav_status",
+          "history_maintenance",
           "get_scan_history",
           "get_scan_report",
           "inspect_clamav_setup",
@@ -30,6 +32,9 @@
           "start_scan",
           "take_explorer_request",
           "update_definitions",
+          "review_network",
+        "review_launches",
+        "review_adware",
           "validate_yara",
           "verify_definitions",
           "verify_quarantined"

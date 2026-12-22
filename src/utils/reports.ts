@@ -59,17 +59,37 @@ export function cell(value: unknown) {
     return '"' + text.replace(/"/g, '""') + '"';
 }
 
-export function toCsv(entry: Entry, report: ScanProgress) {
+function* csvLines(entry: Entry, report: ScanProgress) {
     const d = report.detection;
-    const rows: unknown[][] = [["scanId","kind","startedUTC","cancelled","files","hashed","nonTest","tests",
-        "totalErrors","rowType","path","category","engine","nameOrMessage","sha256","bytes"]];
+    yield "\ufeff" + ["scanId","kind","startedUTC","cancelled","files","hashed","nonTest","tests",
+        "totalErrors","rowType","path","category","engine","nameOrMessage","sha256","bytes"].map(cell).join(",") + "\r\n";
     const base = [entry.id,entry.kind,new Date(entry.started).toISOString(),entry.cancelled,report.files,d.hashed,
         d.malwareCount,d.testCount,report.errors];
-    rows.push([...base,"summary",entry.roots,"","","","",report.totalBytes]);
-    for (const f of d.detections) rows.push([...base,"finding",f.path,classify(f),f.source,f.name,f.hash,f.size]);
-    for (const e of report.errorDetails) rows.push([...base,"error",e.path,"","",e.message,"",""]);
-    for (const a of d.archives?.details ?? []) rows.push([...base,"archive",a.path,a.status,a.format,a.evidence,"",""]);
-    return "\ufeff" + rows.map(row => row.map(cell).join(",")).join("\r\n") + "\r\n";
+    const prefix = base.map(cell).join(",") + ",";
+    const line = (...fields: unknown[]) => prefix + fields.map(cell).join(",") + "\r\n";
+    yield line("summary",entry.roots,"","","","",report.totalBytes);
+    for (const f of d.detections) yield line("finding",f.path,classify(f),f.source,f.name,f.hash,f.size);
+    for (const e of report.errorDetails) yield line("error",e.path,"","",e.message,"","");
+    for (const a of d.archives?.details ?? []) yield line("archive",a.path,a.status,a.format,a.evidence,"","");
+}
+
+export function csvBlob(entry: Entry, report: ScanProgress) {
+    const parts: Blob[] = [];
+    let chunk = "";
+    for (const line of csvLines(entry, report)) {
+        chunk += line;
+        if (chunk.length >= 65536) {
+            parts.push(new Blob([chunk]));
+            chunk = "";
+        }
+    }
+    return new Blob([...parts, chunk], {type:"text/csv;charset=utf-8"});
+}
+
+export function toCsv(entry: Entry, report: ScanProgress) {
+    let text = "";
+    for (const line of csvLines(entry, report)) text += line;
+    return text;
 }
 
 export function toJson(entry: Entry, report: ScanProgress) {

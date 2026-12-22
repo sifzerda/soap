@@ -1,5 +1,6 @@
 use crate::error::{AppError, AppResult, blocking, maintenance};
 mod background;
+mod scheduler;
 mod clamav;
 mod database;
 mod detection;
@@ -9,7 +10,6 @@ mod explorer;
 mod notifications;
 mod quarantine;
 mod scanner;
-#[cfg(not(feature = "combined"))]
 mod updates;
 
 use scanner::{ScannerState, cancel_scan, pause_scan, resume_scan, start_scan};
@@ -56,7 +56,6 @@ pub fn run() {
     };
     #[cfg(windows)]
     let builder = builder.on_window_event(background::window_event);
-    #[cfg(not(feature = "combined"))]
     let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
     let builder = builder
         .plugin(tauri_plugin_dialog::init())
@@ -65,7 +64,11 @@ pub fn run() {
     #[cfg(not(feature = "combined"))]
     let builder = builder.invoke_handler(tauri::generate_handler![
             validate_yara,
+            scanner::adware::review_adware,
+            scanner::launches::review_launches,
+            scanner::network::review_network,
             background::background_settings,
+            scheduler::schedule_task,
             explorer::explorer_menu,
             explorer::take_explorer_request,
             explorer::reveal_finding,
@@ -82,6 +85,7 @@ pub fn run() {
             pause_scan,
             resume_scan,
             cancel_scan,
+            database::recovery::history_maintenance,
             get_scan_history,
             get_scan_report,
             get_clamav_status,
@@ -96,7 +100,11 @@ pub fn run() {
     #[cfg(feature = "combined")]
     let builder = builder.invoke_handler(tauri::generate_handler![
             validate_yara,
+            scanner::adware::review_adware,
+            scanner::launches::review_launches,
+            scanner::network::review_network,
             background::background_settings,
+            scheduler::schedule_task,
             explorer::explorer_menu,
             explorer::take_explorer_request,
             explorer::reveal_finding,
@@ -108,15 +116,17 @@ pub fn run() {
             quarantine::removal_history,
             detection::cache::scan_cache,
             notifications::send_notice,
+            updates::soap_update,
             scanner::cleanup::preview_cleanup,
             scanner::cleanup::recycle_selected,
             scanner::cleanup::bin_summary,
             scanner::cleanup::browsers::browser_caches,
-            scanner::cleanup::developer::developer_usage,
+            scanner::cleanup::developer::developer_usage, scanner::cleanup::developer::disk_usage, scanner::cleanup::developer::duplicates::find_duplicates, scanner::cleanup::startup::startup_inventory, scanner::cleanup::startup::startup_settings, scanner::cleanup::installed::installed_apps, scanner::cleanup::installed::installed_settings, scanner::cleanup::installed::uninstall_msi, scanner::cleanup::browsers::leftovers::review_leftovers,
             start_scan,
             pause_scan,
             resume_scan,
             cancel_scan,
+            database::recovery::history_maintenance,
             get_scan_history,
             get_scan_report,
             get_clamav_status,

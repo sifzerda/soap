@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { RefreshCw, Search } from "lucide-react";
+import DatabaseTools from "../components/history/DatabaseTools";
 import HistoryTrends from "../components/history/HistoryTrends";
 import Report from "../components/history/Report";
 import { useHistoryPage } from "../hooks/useHistoryPage";
@@ -25,6 +26,7 @@ export default function History() {
                     <RefreshCw size={15} className="mr-2 inline" />Refresh
                 </button>
             </div>
+            <DatabaseTools />
             {error && <p role="alert" className="text-red-400">{error}</p>}
             {!error && !data && <p>Loading history…</p>}
             {data && <p className="text-sm text-muted">{data.total ? data.total + " scans · newest first" : "No saved scans match this view."}</p>}

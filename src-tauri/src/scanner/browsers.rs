@@ -82,14 +82,22 @@ const APPLICATIONS: &[(&str, &str, &str)] = &[
     ("Figma", "figma.exe", "Figma"),
 ];
 
+// Profile discovery only. Never infer uninstall status for these editions.
+const EXTRA_CACHES: &[(&str, &str, &str)] = &[
+    ("VS Code Insiders", "code - insiders.exe", "Code - Insiders"),
+    ("Discord Canary", "discordcanary.exe", "discordcanary"),
+    ("Discord PTB", "discordptb.exe", "discordptb"),
+];
+
 const CACHE_FOLDERS: &[(&str, &str)] = &[
     ("Web cache", "Cache/Cache_Data"),
     ("Script cache", "Code Cache/js"),
+    ("WebAssembly cache", "Code Cache/wasm"),
 ];
 
 fn application_targets(base: &Path, rules: &Exclusions, names: Option<&HashSet<String>>) -> Vec<Cache> {
     let mut found = Vec::new();
-    for &(browser, exe, directory) in APPLICATIONS {
+    for &(browser, exe, directory) in APPLICATIONS.iter().chain(EXTRA_CACHES) {
         for &(kind, suffix) in CACHE_FOLDERS {
             let root = base.join(directory).join(suffix);
             if validate_root(&root, rules).is_err() { continue; }
@@ -126,6 +134,9 @@ pub async fn browser_caches(applications: Option<bool>, exclusions: Vec<Rule>) -
         let mut found = Vec::new();
         for (browser, exe, location) in [
             ("Chrome", "chrome.exe", "Google/Chrome/User Data"),
+            ("Chrome Beta", "chrome.exe", "Google/Chrome Beta/User Data"),
+            ("Chrome Dev", "chrome.exe", "Google/Chrome Dev/User Data"),
+            ("Chrome Canary", "chrome.exe", "Google/Chrome SxS/User Data"),
             ("Edge", "msedge.exe", "Microsoft/Edge/User Data"),
             ("Brave", "brave.exe", "BraveSoftware/Brave-Browser/User Data"),
             ("Vivaldi", "vivaldi.exe", "Vivaldi/User Data"),
@@ -172,3 +183,6 @@ pub async fn browser_caches(applications: Option<bool>, exclusions: Vec<Rule>) -
 #[cfg(test)]
 #[path = "../../tests/suite/browsers.rs"]
 mod tests;
+
+#[path = "leftovers.rs"]
+pub mod leftovers;

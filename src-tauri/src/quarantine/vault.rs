@@ -28,6 +28,48 @@ pub struct Vault {
 fn reject(msg: &str) -> io::Error {
     io::Error::other(msg.to_owned())
 }
+const RECORD_LIMIT: u64 = 1024 * 1024;
+
+fn encode_record(value: &impl Serialize) -> io::Result<Vec<u8>> {
+    let data = serde_json::to_vec(value)?;
+    if data.len() as u64 > RECORD_LIMIT {
+        return Err(reject("Quarantine record exceeds 1 MiB."));
+    }
+    Ok(data)
+}
+
+fn record_bytes(path: &Path) -> io::Result<Vec<u8>> {
+    let check = |meta: fs::Metadata| -> io::Result<()> {
+        if !meta.is_file() || meta.len() > RECORD_LIMIT {
+            return Err(reject("Expected a regular quarantine record up to 1 MiB."));
+        }
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::MetadataExt;
+            if meta.file_attributes() & 0x400 != 0 {
+                return Err(reject("Linked quarantine records are unsupported."));
+            }
+        }
+        Ok(())
+    };
+    check(fs::symlink_metadata(path)?)?;
+    let mut options = File::options();
+    options.read(true);
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        options.custom_flags(0x00200000).share_mode(1);
+    }
+    let file = options.open(path)?;
+    check(file.metadata()?)?;
+    let mut data = Vec::new();
+    file.take(RECORD_LIMIT + 1).read_to_end(&mut data)?;
+    if data.len() as u64 > RECORD_LIMIT {
+        return Err(reject("Quarantine record exceeds 1 MiB."));
+    }
+    Ok(data)
+}
+
 fn safe_dir(path: &Path) -> io::Result<()> {
     for part in path.ancestors() {
         let m = fs::symlink_metadata(part)?;
@@ -94,7 +136,7 @@ impl Vault {
         Ok(items)
     }
     fn read(&self, id: Uuid) -> io::Result<Item> {
-        let item: Item = serde_json::from_slice(&fs::read(self.meta(id))?)?;
+        let item: Item = serde_json::from_slice(&record_bytes(&self.meta(id))?)?;
         if item.id != id {
             return Err(reject("Invalid quarantine record"));
         }
@@ -107,7 +149,7 @@ impl Vault {
         let item = Item { id, time, finding };
         let mut record = File::create_new(self.meta(id))?;
         let result = (|| {
-            record.write_all(&serde_json::to_vec(&item)?)?;
+            record.write_all(&encode_record(&item)?)?;
             record.sync_all()?;
             transfer(&item.finding.path, &self.data(id), &item.finding)
         })();
@@ -268,7 +310,7 @@ impl Vault {
             if !entry.file_type()?.is_file() {
                 continue;
             }
-            let mut row: Removal = serde_json::from_slice(&fs::read(path)?)?;
+            let mut row: Removal = serde_json::from_slice(&record_bytes(&path)?)?;
             row.status = status.into();
             rows.push(row);
         }
@@ -289,12 +331,13 @@ impl Vault {
         let path = self.data(id);
         let file = verified(&path, &item.finding)?;
         let pending = self.root.join(format!("{}.pending", Uuid::new_v4()));
-        let mut record = File::create_new(&pending)?;
-        record.write_all(&serde_json::to_vec(&Removal {
+        let data = encode_record(&Removal {
             item,
             time,
             status: String::new(),
-        })?)?;
+        })?;
+        let mut record = File::create_new(&pending)?;
+        record.write_all(&data)?;
         record.sync_all()?;
         drop(record);
         if let Err(e) = dispose(file, &path) {

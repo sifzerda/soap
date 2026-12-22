@@ -159,3 +159,28 @@ fn verification_checks_contents_and_restore_destination_without_moving_data() {
     assert!(f.0.verify(item.id, hash, &f.1).is_err());
     assert!(f.0.data(item.id).exists());
 }
+
+#[test]
+fn quarantine_records_are_bounded_regular_files() {
+    let fixture = Fixture::new();
+    let path = fixture.0.root.join("record.json");
+    fs::write(&path, b"{}").unwrap();
+    assert_eq!(record_bytes(&path).unwrap(), b"{}");
+    assert!(record_bytes(&fixture.0.root).is_err());
+    File::create(&path).unwrap().set_len(RECORD_LIMIT + 1).unwrap();
+    assert!(record_bytes(&path).is_err());
+}
+
+#[cfg(unix)]
+#[test]
+fn linked_quarantine_records_are_rejected() {
+    let fixture = Fixture::new();
+    let path = fixture.0.root.join("linked.json");
+    std::os::unix::fs::symlink(&fixture.1, &path).unwrap();
+    assert!(record_bytes(&path).is_err());
+}
+
+#[test]
+fn limit_applies_to_serialized_quarantine_records() {
+    assert!(encode_record(&"x".repeat(RECORD_LIMIT as usize)).is_err());
+}

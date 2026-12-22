@@ -1,10 +1,11 @@
+import { tracked } from "../utils/interruption";
 import { useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Brush } from "lucide-react";
 import Panel from "../components/ui/Panel";
 import { useCleanupExclusions as useExclusions } from "../store/useExclusions";
 import { formatBytes } from "../utils/formatBytes";
-import { confirmationText, selectedIndices, summarize, type Preview } from "../utils/cleanup";
+import { displayedSummary, confirmationText, selectedIndices, summarize, type Preview } from "../utils/cleanup";
 
 const field = "rounded-lg border border-border bg-background px-3 py-2 text-sm";
 const categories = {
@@ -30,7 +31,7 @@ function loadHistory(): Entry[] {
 function deltaText(delta: number | null) {
     return delta === null ? "Unavailable" : (delta < 0 ? "−" : delta > 0 ? "+" : "") + formatBytes(Math.abs(delta));
 }
-export default function Cleanup({ onBusy, cache, developer = false }: { developer?: boolean; onBusy: (busy: boolean) => void; cache?: {id:string; browser:string; kind:string; running:boolean|null} }) {
+export default function Cleanup({ onBusy, cache, developer = false }: { developer?: boolean; onBusy: (busy: boolean) => void; cache?: {id:string; profile?:string; browser:string; kind:string; running:boolean|null} }) {
     const [category, setCategory] = useState<Category>(developer ? "npmlogs" : "temp");
     const [review, setReview] = useState(false);
     const [typed, type] = useState("");
@@ -61,9 +62,9 @@ export default function Cleanup({ onBusy, cache, developer = false }: { develope
         const indices = selectedIndices(report.items, selected);
         wait(true); onBusy(true); fail(""); setBin(null);
         try {
-            const result = await invoke<Outcome>("recycle_selected", {
+            const result = await tracked("cleanup", () => invoke<Outcome>("recycle_selected", {
                 token: report.token, indices, confirmation: typed, exclusions: rules,
-            });
+            }));
             finish(result);
             const rows = [{ label: cache ? cache.browser + " · " + cache.kind : categories[category][0], time: Date.now(), moved: result.moved,
                 bytes: result.bytes, skipped: result.skipped.length, delta: result.delta }, ...history].slice(0,30);
@@ -121,6 +122,8 @@ export default function Cleanup({ onBusy, cache, developer = false }: { develope
         </Panel>}
         {report && review && <Panel>
             <h2 className="text-lg font-semibold">Review {count} files · {formatBytes(selectedBytes)}</h2>
+            {cache && <p className="my-2 break-all"><bdi>{[cache.browser,cache.profile,cache.kind].filter(Boolean).join(" · ")}</bdi></p>}
+            <p className="selectable break-all text-muted"><bdi>{report.folder}</bdi></p>
             <p className="my-2">Includes selections hidden by filters. Windows may keep these files in the Recycle Bin until it is emptied. Recovery is not guaranteed.</p>
             <ul className="max-h-52 overflow-y-auto rounded-lg bg-background p-3">
                 {report.items.filter(i => selected.has(i.name)).map(item =>
@@ -148,12 +151,13 @@ export default function Cleanup({ onBusy, cache, developer = false }: { develope
                     <button disabled={!count || (!!cache && cache.running !== false)} className={field + " text-accent"} onClick={() => setReview(true)}>Review selection</button>
                     <button className="text-accent" disabled={!count} onClick={() => select(new Set())}>Clear selection</button>
                 </div>
+                {cache && <SelectionSummary rows={visible.slice(0,limit)} selected={selected} count={count}/>}
                 {cache && visible.length > 0 && <button className="mb-3 text-accent" disabled={cache.running !== false}
                     onClick={() => select(new Set([...selected, ...visible.slice(0,limit).map(item => item.name)]))}>
                     Select displayed files ({Math.min(visible.length,limit)})</button>}
                 {!visible.length && <p>No matching filenames.</p>}
                 {visible.slice(0,limit).map(item => <label key={item.name} className="flex items-center gap-3 border-t border-border py-3">
-                    <input type="checkbox" checked={selected.has(item.name)} onChange={e => {
+                    <input type="checkbox" disabled={!!cache && cache.running !== false} checked={selected.has(item.name)} onChange={e => {
                         const next = new Set(selected);
                         if (e.target.checked) next.add(item.name); else next.delete(item.name);
                         select(next);
@@ -180,5 +184,15 @@ export default function Cleanup({ onBusy, cache, developer = false }: { develope
                 {new Date(entry.time).toLocaleString()} · {entry.label} · {entry.moved} recycled ({formatBytes(entry.bytes)}) · {entry.skipped} unconfirmed · free space {deltaText(entry.delta)}
             </p>)}
         </Panel>
+    </div>;
+}
+
+function SelectionSummary({rows,selected,count}:{
+    rows:{name:string;bytes:number}[];selected:Set<string>;count:number
+}) {
+    const {bytes,hidden}=displayedSummary(rows,selected,count);
+    return <div className="mb-3 text-sm" role="status">
+        <p>{rows.length} displayed · {formatBytes(bytes)}</p>
+        {hidden>0 && <p className="text-amber-400">{hidden} selected outside the displayed list. Review all selections before recycling.</p>}
     </div>;
 }

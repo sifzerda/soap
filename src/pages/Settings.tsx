@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { version } from "../../src-tauri/tauri.conf.json";
+import { navigateButtons } from "../utils/navigationKeys";
 import { matchesSetting } from "../utils/dashboard";
 import NotificationSettings from "../components/settings/NotificationSettings";
 import UpdateSettings from "../components/settings/UpdateSettings";
@@ -71,7 +72,7 @@ export default function Settings() {
         { group: "Detection", terms: "clamav settings engine startup idle", content: <ClamAVSettings /> },
         { group: "Detection", terms: "clamav definition updates signatures databases freshclam", content: <DefinitionSettings /> },
         { group: "Detection", terms: "yara rules signatures", content: <YaraSettings /> },
-        { group: "About", terms: "soap application updates version download", content: import.meta.env.VITE_SOAP_SUITE === "1" ? <Panel>Update both modules together using Soap Setup.</Panel> : <UpdateSettings /> },
+        { group: "About", terms: "soap application updates version download", content: <UpdateSettings /> },
         { group: "About", terms: "soap version about credits", content: <Panel>
                 <div className="flex items-center gap-4">
                     <img src="/soap-dispenser.png" alt="" width={36} height={36} className="shrink-0 object-contain" draggable={false} />
@@ -96,7 +97,7 @@ export default function Settings() {
         ? matchesSetting(query, item.group + " " + item.terms) : group === item.group;
     return <div className="space-y-4">
         <div className="settings-bar">
-            <div className="flex flex-wrap gap-1" role="group" aria-label="Settings categories">
+            <div className="flex flex-wrap gap-1" role="group" onKeyDown={navigateButtons} aria-label="Settings categories">
                 {["General", "Scanning", "Detection", "About"].map(name =>
                     <button key={name} aria-pressed={!query.trim() && group === name}
                         onClick={() => { change(name); search(""); }}>{name}</button>)}

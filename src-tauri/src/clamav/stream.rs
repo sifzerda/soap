@@ -73,7 +73,7 @@ impl ClamStream {
         socket.set_write_timeout(Some(Duration::from_secs(2)))?;
         socket.write_all(b"zIDSESSION\0")?;
         Ok(Self {
-            stream: BufReader::new(socket),
+            stream: BufReader::with_capacity(1024, socket),
             id: 0,
             sent: 0,
             reply: Vec::with_capacity(256),
@@ -289,3 +289,7 @@ mod session_tests {
         assert_eq!(error.kind(), io::ErrorKind::Interrupted);
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/suite/stream_memory.rs"]
+mod stream_memory;

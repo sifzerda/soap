@@ -1,3 +1,4 @@
+import { tracked } from "../utils/interruption";
 import { notify, useNotifications } from "./notifications";
 import { scanNotice } from "../utils/notifications";
 import { isScanActive, scanOrigin } from "../utils/scanState";
@@ -136,7 +137,7 @@ const useScanStore = create<ScanState>((set, get) => {
             /* -------------------- EXECUTE SCAN -------------------- */
 
             try {
-                const result = await invoke<ScanResult>("start_scan", {
+                const result = await tracked("scan", () => invoke<ScanResult>("start_scan", {
                     options: {
                         incremental: useCachedResults(incremental, forceFresh, schedule?.explorer),
                         exclusions: useExclusions.getState().rules,
@@ -150,7 +151,7 @@ const useScanStore = create<ScanState>((set, get) => {
                         yaraSource: yara.enabled ? (yara.custom ? yara.source : "") : null,
                     },
                     onProgress: channel,
-                });
+                }));
 
                 if (id !== scanId) return;
 

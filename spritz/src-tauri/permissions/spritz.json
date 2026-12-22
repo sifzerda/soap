@@ -1,1 +1,1 @@
-{"permission":[{"identifier":"spritz-ui","description":"Preview and recycle reviewed user files","commands":{"allow":["preview_cleanup", "recycle_selected", "bin_summary", "browser_caches", "developer_usage"]}}]}
+{"permission":[{"identifier":"spritz-ui","description":"Preview and recycle reviewed user files","commands":{"allow":["preview_cleanup", "recycle_selected", "bin_summary", "browser_caches", "developer_usage", "disk_usage", "find_duplicates", "startup_inventory", "startup_settings", "installed_apps", "installed_settings", "uninstall_msi", "review_leftovers"]}}]}

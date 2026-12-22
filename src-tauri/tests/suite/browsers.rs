@@ -41,3 +41,24 @@ fn apps_only_offer_recognised_cache_locations() {
     assert!(!remaining[0].category.accepts(Path::new("settings.json")));
     fs::remove_dir_all(base).unwrap();
 }
+
+#[test]
+fn extra_editions_only_offer_known_caches_and_do_not_extend_leftovers() {
+    let base = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+    for &(_, _, folder) in EXTRA_CACHES {
+        for suffix in ["Code Cache/wasm", "Local Storage", "User", "Session Storage"] {
+            fs::create_dir_all(base.join(folder).join(suffix)).unwrap();
+        }
+        assert!(!APPLICATIONS.iter().any(|app| app.2 == folder));
+    }
+    let names = HashSet::from(["discordcanary.exe".to_owned()]);
+    let rows = application_targets(&base, &Exclusions::default(), Some(&names));
+    assert_eq!(rows.len(), EXTRA_CACHES.len());
+    for row in rows {
+        assert_eq!(row.kind, "WebAssembly cache");
+        assert_eq!(row.running, Some(row.browser == "Discord Canary"));
+        assert!(!row.category.accepts(Path::new("Cookies")));
+        assert!(!row.category.accepts(Path::new("Login Data")));
+    }
+    fs::remove_dir_all(base).unwrap();
+}

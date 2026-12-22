@@ -30,3 +30,12 @@ export function selectedIndices(items: Candidate[], selected: Set<string>) {
 export function confirmationText(count: number) {
     return "RECYCLE " + count;
 }
+
+export function displayedSummary(rows: Pick<Candidate,"name"|"bytes">[], selected:Set<string>, count:number) {
+    let bytes=0, displayedSelected=0;
+    for (const row of rows) {
+        bytes+=row.bytes;
+        if (selected.has(row.name)) displayedSelected++;
+    }
+    return {bytes,hidden:Math.max(0,count-displayedSelected)};
+}

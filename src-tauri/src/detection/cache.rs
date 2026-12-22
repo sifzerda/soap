@@ -42,6 +42,7 @@ fn connect(path: &Path) -> rusqlite::Result<Connection> {
     db.busy_timeout(std::time::Duration::from_millis(500))?;
     db.execute_batch(
         "PRAGMA trusted_schema=OFF;
+         PRAGMA secure_delete=ON;
          CREATE TABLE IF NOT EXISTS clean_v1(
             identity BLOB PRIMARY KEY, digest BLOB NOT NULL, scope BLOB NOT NULL,
             checked INTEGER NOT NULL

@@ -13,9 +13,9 @@ impl Drop for Task {
 #[tauri::command]
 pub async fn soap_update(
     app: tauri::AppHandle,
-    expected: Option<String>,
+    expected: Option<(String, String)>,
     progress: Channel<(u64, Option<u64>)>,
-) -> Result<Option<String>, String> {
+) -> Result<Option<(String, String, String)>, String> {
     if ACTIVE.swap(true, Ordering::AcqRel) {
         return Err("Another update request is running.".into());
     }
@@ -30,15 +30,23 @@ pub async fn soap_update(
         return Ok(None);
     };
     let url = &update.download_url;
-    let path = format!("/sifzerda/soap/releases/download/v{}/Soap-x64-setup.exe", update.version);
+    let asset = if cfg!(feature = "combined") {
+        "Soap-Combined-x64-setup.exe"
+    } else {
+        "Soap-x64-setup.exe"
+    };
+    let path = format!("/sifzerda/soap/releases/download/v{}/{asset}", update.version);
     if url.scheme() != "https" || url.host_str() != Some("github.com") || url.port().is_some()
         || url.path() != path || url.query().is_some() || url.fragment().is_some()
         || !url.username().is_empty() || url.password().is_some()
     {
         return Err("Unexpected Soap release location.".into());
     }
-    let Some(version) = expected else { return Ok(Some(update.version.clone())); };
-    if version != update.version {
+    let notes = update.body.as_deref().unwrap_or_default().chars().take(4000).collect::<String>();
+    let Some((version, signature)) = expected else {
+        return Ok(Some((update.version.clone(), update.signature.clone(), notes)));
+    };
+    if version != update.version || signature != update.signature {
         return Err("The release changed. Check again before installing.".into());
     }
     const BUSY: &str = "Finish scans and maintenance before installing.";
@@ -50,5 +58,5 @@ pub async fn soap_update(
     }, || {}).await.map_err(|e| e.to_string())?;
     let _guard = crate::error::maintenance(BUSY).map_err(|_| BUSY.to_string())?;
     update.install(bytes).map_err(|e| e.to_string())?;
-    Ok(Some(version))
+    Ok(Some((version, signature, notes)))
 }

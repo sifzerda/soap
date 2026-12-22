@@ -271,6 +271,9 @@ pub async fn recycle_selected(token: String, indices: Vec<usize>, confirmation: 
             None if plan.category.root()? != plan.root => return Err(invalid()),
             _ => {}
         }
+        if let Some(cache) = &plan.browser {
+            browsers::leftovers::recheck(cache)?;
+        }
         validate_root(&plan.root, &rules)?;
         let before = free_bytes(&plan.root);
         let mut result = Outcome { moved: 0, bytes: 0, skipped: Vec::new(), delta: None };
@@ -311,3 +314,9 @@ pub async fn bin_summary() -> AppResult<(i64, i64)> {
 #[cfg(test)]
 #[path = "../../tests/suite/cleanup.rs"]
 mod tests;
+
+#[path = "startup.rs"]
+pub mod startup;
+
+#[path = "installed.rs"]
+pub mod installed;

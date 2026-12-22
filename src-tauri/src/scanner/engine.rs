@@ -438,7 +438,7 @@ pub(super) fn scan(
         for _ in 0..workers {
             let completed = completed.clone();
             scope.spawn(move || {
-                let mut buffer = vec![0u8; BUFFER_SIZE];
+                let mut buffer: Option<Vec<u8>> = None;
                 let mut session = None;
                 let mut worker = crate::detection::yara::Worker::new(rules);
                 let running = || {
@@ -456,7 +456,7 @@ pub(super) fn scan(
                     } else {
                         hash_file(
                             &path,
-                            &mut buffer,
+                            buffer.get_or_insert_with(|| vec![0u8; BUFFER_SIZE]),
                             max_bytes,
                             enabled.load(Ordering::Acquire),
                             &mut worker,

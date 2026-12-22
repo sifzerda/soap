@@ -11,3 +11,9 @@
 @source "./Developer.tsx";
 
 @source "./Spritz.tsx";
+@source "./Disk.tsx";
+@source "./Duplicates.tsx";
+@source "./Startup.tsx";
+@source "./Installed.tsx";
+@source "./Leftovers.tsx";
+@source "./Privacy.tsx";

@@ -11,7 +11,12 @@ pub struct Usage {
     partial: bool,
 }
 
-fn measure(root: PathBuf, tool: &'static str, rules: &Exclusions, budget: &mut usize) -> Option<Usage> {
+pub(super) fn measure(root: PathBuf, tool: &'static str, rules: &Exclusions, budget: &mut usize) -> Option<Usage> {
+    walk(root, tool, rules, budget, |_, _| {})
+}
+
+fn walk(root: PathBuf, tool: &'static str, rules: &Exclusions, budget: &mut usize,
+        mut visit: impl FnMut(&Path, u64)) -> Option<Usage> {
     validate_root(&root, rules).ok()?;
     let mut row = Usage { tool, folder: root.display().to_string(), ..Usage::default() };
     let mut stack = vec![(root, 0u8)];
@@ -51,6 +56,7 @@ fn measure(root: PathBuf, tool: &'static str, rules: &Exclusions, budget: &mut u
                     stack.push((path, depth + 1));
                 }
             } else if meta.is_file() && !rules.file(&path) {
+                visit(&path, meta.len());
                 row.files += 1;
                 row.bytes = row.bytes.saturating_add(meta.len());
             } else {
@@ -76,14 +82,7 @@ pub async fn developer_usage(app: tauri::AppHandle, project: bool, exclusions: V
     blocking(move || {
         let rules = Exclusions::compile(exclusions).map_err(AppError::Invalid)?;
         let roots = if project {
-            let Some(folder) = app.dialog().file().set_title("Select a project root").blocking_pick_folder() else {
-                return Ok(None);
-            };
-            let root = folder.into_path().map_err(|_| AppError::Invalid("Choose a local project directory."))?;
-            if root.parent().is_none() || root.to_string_lossy().starts_with(r"\\") {
-                return Err(AppError::Invalid("Select a project folder below a local drive root."));
-            }
-            validate_root(&root, &rules)?;
+            let Some(root) = pick(&app, &rules)? else { return Ok(None) };
             project_roots(&root)
         } else {
             let local = dirs::data_local_dir().ok_or(AppError::NoProfile)?;
@@ -105,6 +104,99 @@ pub async fn developer_usage(app: tauri::AppHandle, project: bool, exclusions: V
     }).await
 }
 
+fn pick(app: &tauri::AppHandle, rules: &Exclusions) -> AppResult<Option<PathBuf>> {
+    let Some(folder) = app.dialog().file().set_title("Choose a local folder").blocking_pick_folder() else {
+        return Ok(None);
+    };
+    let root = folder.into_path().map_err(|_| AppError::Invalid("Choose a local directory."))?;
+    if root.parent().is_none() || root.to_string_lossy().starts_with(r"\\") {
+        return Err(AppError::Invalid("Select a folder below a local drive root."));
+    }
+    validate_root(&root, rules)?;
+    Ok(Some(root))
+}
+
+#[derive(Serialize)]
+pub struct DiskReport {
+    summary: Usage,
+    groups: std::collections::BTreeMap<&'static str, (u64, usize)>,
+    largest: Vec<(u64, String)>,
+    by_type: std::collections::BTreeMap<&'static str, Vec<(u64, String)>>,
+    folders: Vec<(u64, String, usize)>,
+    folder_count: usize,
+    direct: (u64, usize),
+}
+
+fn kind(path: &Path) -> &'static str {
+    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or_default();
+    match ext.to_ascii_lowercase().as_str() {
+        "mp4" | "mkv" | "mov" | "avi" | "webm" | "wmv" => "Video",
+        "png" | "jpg" | "jpeg" | "webp" | "gif" | "heic" | "bmp" | "svg" => "Images",
+        "mp3" | "wav" | "m4a" | "ogg" | "flac" => "Audio",
+        "zip" | "rar" | "7z" | "tar" | "gz" | "iso" => "Archives and images",
+        "exe" | "msi" | "dll" | "msix" => "Programs and installers",
+        "doc" | "docx" | "pdf" | "pptx" | "xlsx" | "txt" | "csv" => "Documents",
+        _ => "Other",
+    }
+}
+
+fn analyse(root: PathBuf, rules: &Exclusions, mut budget: usize) -> AppResult<DiskReport> {
+    use std::{cmp::Reverse, collections::{BinaryHeap, BTreeMap}};
+    let mut groups = BTreeMap::new();
+    let mut heaps = BTreeMap::<_, BinaryHeap<Reverse<(u64, String)>>>::new();
+    let mut totals = BTreeMap::<std::ffi::OsString, (u64, usize)>::new();
+    let mut direct = (0u64, 0usize);
+    let summary = walk(root.clone(), "Disk", rules, &mut budget, |path, bytes| {
+        let category = kind(path);
+        let group = groups.entry(category).or_insert((0u64, 0usize));
+        group.0 = group.0.saturating_add(bytes);
+        group.1 += 1;
+        let Ok(relative) = path.strip_prefix(&root) else { return };
+        let mut parts = relative.iter();
+        let Some(first) = parts.next() else { return };
+        let bucket = if parts.next().is_some() {
+            match totals.get_mut(first) {
+                Some(value) => value,
+                None => totals.entry(first.to_owned()).or_default(),
+            }
+        } else {
+            &mut direct
+        };
+        bucket.0 = bucket.0.saturating_add(bytes);
+        bucket.1 += 1;
+        let top = heaps.entry(category).or_default();
+        if top.len() < 25 || top.peek().is_some_and(|Reverse((n, _))| bytes > *n) {
+            top.push(Reverse((bytes, relative.display().to_string())));
+            if top.len() > 25 { top.pop(); }
+        }
+    }).ok_or(AppError::Invalid("Folder unavailable or excluded."))?;
+    let by_type: BTreeMap<_, Vec<(u64, String)>> = heaps.into_iter().map(|(key, heap)| {
+        (key, heap.into_sorted_vec().into_iter().map(|Reverse(item)| item).collect())
+    }).collect();
+    let mut ranked: Vec<_> = by_type.values().flatten().collect();
+    ranked.sort_unstable_by(|a, b| b.cmp(a));
+    let largest = ranked.into_iter().take(25).cloned().collect();
+    let folder_count = totals.len();
+    let mut folders: Vec<_> = totals.into_iter().map(|(name, (bytes, count))| {
+        (bytes, name.to_string_lossy().into_owned(), count)
+    }).collect();
+    folders.sort_unstable_by(|a,b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+    folders.truncate(100);
+    Ok(DiskReport { summary, groups, largest, by_type, folders, folder_count, direct })
+}
+
+#[tauri::command]
+pub async fn disk_usage(app: tauri::AppHandle, exclusions: Vec<Rule>) -> AppResult<Option<DiskReport>> {
+    blocking(move || {
+        let rules = Exclusions::compile(exclusions).map_err(AppError::Invalid)?;
+        let Some(root) = pick(&app, &rules)? else { return Ok(None) };
+        analyse(root, &rules, 50_000).map(Some)
+    }).await
+}
+
 #[cfg(test)]
 #[path = "../../tests/suite/developer.rs"]
 mod tests;
+
+#[path = "duplicates.rs"]
+pub mod duplicates;

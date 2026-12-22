@@ -1,5 +1,6 @@
 {
   "productName":"Soap",
   "app":{"security":{"capabilities":["combined-tools"]}},
+  "plugins":{"updater":{"endpoints":["https://github.com/sifzerda/soap/releases/latest/download/latest-combined.json"]}},
   "bundle":{"targets":["nsis"]}
 }

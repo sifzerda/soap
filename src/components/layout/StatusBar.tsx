@@ -15,7 +15,7 @@ export default function StatusBar() {
     const paused = status === "paused";
 
     return (
-        <footer className="flex h-10 shrink-0 items-center justify-between border-t border-border bg-sidebar px-6 text-xs text-muted">
+        <footer className="shield-footer flex min-h-10 shrink-0 items-center justify-between border-t border-border bg-sidebar px-6 text-xs text-muted">
             <div className="flex items-center gap-5">
                 <span className="flex items-center gap-2">
                     {scanning ? (
@@ -26,7 +26,7 @@ export default function StatusBar() {
                         <Circle size={8} className="fill-current text-zinc-500" />
                     )}
 
-                    <span className="capitalize">{status}</span>
+                    <span role="status" aria-atomic="true" className="capitalize"><span className="sr-only">Scan status </span>{status}</span>
                 </span>
 
                 {status !== "idle" && (

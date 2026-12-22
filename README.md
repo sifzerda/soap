@@ -291,6 +291,7 @@ Install the earlier configured build. Check Settings → Soap updates against a 
 
 ./////////////////////////////////
 
+can i just give you the zip folder 
 
 PS C:\Users\tydam\bootcamp\soap> $kit = "$HOME\Downloads\soap-security-repair-v2"
 >> 

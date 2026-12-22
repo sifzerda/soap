@@ -3,7 +3,7 @@ import { createPortal, flushSync } from "react-dom";
 import { Download } from "lucide-react";
 import type { Entry } from "../../hooks/useHistoryPage";
 import type { ScanProgress } from "../../types/scanner";
-import { coverage, groups, toCsv, toJson } from "../../utils/reports";
+import { coverage, groups, csvBlob, toJson } from "../../utils/reports";
 import { formatTime } from "../../utils/formatTime";
 import { formatBytes } from "../../utils/formatBytes";
 import Compare from "./Compare";
@@ -72,8 +72,8 @@ export default function ReportTools({entry,report}: Props) {
     const [message,setMessage] = useState("");
     function download(type:"csv"|"json") {
         try {
-            const body = type==="csv" ? toCsv(entry,report) : toJson(entry,report);
-            const blob = new Blob([body], {type:type==="csv" ? "text/csv;charset=utf-8" : "application/json"});
+            const blob = type==="csv" ? csvBlob(entry,report)
+                : new Blob([toJson(entry,report)], {type:"application/json"});
             const a = document.createElement("a");
             a.href = URL.createObjectURL(blob);
             a.download = "soap-scan-" + entry.id + "." + type;

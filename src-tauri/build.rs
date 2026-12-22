@@ -2,11 +2,13 @@ fn main() {
     #[cfg(not(feature = "combined"))]
     let manifest = tauri_build::AppManifest::new().commands(&[
         "background_settings",
+        "schedule_task",
         "cancel_scan",
         "control_engine",
         "definition_status",
         "explorer_menu",
         "get_clamav_status",
+        "history_maintenance",
         "get_scan_history",
         "get_scan_report",
         "inspect_clamav_setup",
@@ -26,6 +28,9 @@ fn main() {
         "start_scan",
         "take_explorer_request",
         "update_definitions",
+        "review_network",
+        "review_launches",
+        "review_adware",
         "validate_yara",
         "verify_definitions",
         "verify_quarantined",
@@ -33,11 +38,13 @@ fn main() {
     #[cfg(feature = "combined")]
     let manifest = tauri_build::AppManifest::new().commands(&[
         "background_settings",
+        "schedule_task",
         "cancel_scan",
         "control_engine",
         "definition_status",
         "explorer_menu",
         "get_clamav_status",
+        "history_maintenance",
         "get_scan_history",
         "get_scan_report",
         "inspect_clamav_setup",
@@ -56,14 +63,17 @@ fn main() {
         "start_scan",
         "take_explorer_request",
         "update_definitions",
+        "review_network",
+        "review_launches",
+        "review_adware",
         "validate_yara",
         "verify_definitions",
         "verify_quarantined",
-        "preview_cleanup",
+        "soap_update", "preview_cleanup",
         "recycle_selected",
         "bin_summary",
         "browser_caches",
-        "developer_usage",
+        "developer_usage", "disk_usage", "find_duplicates", "startup_inventory", "startup_settings", "installed_apps", "installed_settings", "uninstall_msi", "review_leftovers",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(manifest))
         .expect("Could not build Soap permissions");

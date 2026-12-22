@@ -169,7 +169,7 @@ fn failed_query_releases_transaction_for_next_request() {
 #[test]
 fn connection_policy_is_applied_on_open() {
     let db = open(":memory:".into()).unwrap();
-    for (name, expected) in [("foreign_keys", 1), ("trusted_schema", 0)] {
+    for (name, expected) in [("foreign_keys", 1), ("trusted_schema", 0), ("secure_delete", 1)] {
         let actual: i64 = db.pragma_query_value(None, name, |row| row.get(0)).unwrap();
         assert_eq!(actual, expected, "{name}");
     }

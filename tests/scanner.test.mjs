@@ -194,3 +194,18 @@ test("settings search requires every term regardless of order and case", () => {
     assert.ok(!matchesSetting("daily yara", "Scanning schedule daily"));
     assert.ok(matchesSetting("", "General"));
 });
+
+import "./monthly.test.mjs";
+
+import "./disk.test.mjs";
+
+import "./uninstaller.test.mjs";
+
+import "./cacheProfiles.test.mjs";
+
+import "./navigation.test.mjs";
+
+import "./resilience.test.mjs";
+import "./updateSchedule.test.mjs";
+import "./windowsTask.test.mjs";
+import "./memory.test.mjs";

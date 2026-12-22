@@ -93,6 +93,7 @@ pub enum Verdict {
 
 // Only retain a complete, bounded copy of bytes already read for hashing.
 pub struct Worker<'a> {
+    rules: Option<&'a Rules>,
     scanner: Option<Scanner<'a>>,
     data: Vec<u8>,
     eligible: bool,
@@ -100,31 +101,31 @@ pub struct Worker<'a> {
 }
 impl<'a> Worker<'a> {
     pub fn new(rules: Option<&'a Rules>) -> Self {
-        let scanner = rules.map(|r| {
-            let mut s = Scanner::new(r);
-            s.set_timeout(Duration::from_secs(3));
-            s
-        });
         Self {
-            scanner,
+            rules,
+            scanner: None,
             data: Vec::new(),
             eligible: false,
             small_run: 0,
         }
     }
+    pub fn skip(&mut self) {
+        self.begin(0);
+        self.eligible = false;
+    }
     pub fn begin(&mut self, size: u64) {
         self.data.clear();
         // Keep capacity for bursts of large files, release it after sustained small reads.
-        if self.data.capacity() > 1024 * 1024 && size <= 64 * 1024 {
+        if self.data.capacity() > 1024 * 1024 && (size <= 64 * 1024 || size > LIMIT as u64) {
             self.small_run += 1;
             if self.small_run == 32 {
-                self.data = Vec::with_capacity(64 * 1024);
+                self.data = Vec::new();
                 self.small_run = 0;
             }
         } else {
             self.small_run = 0;
         }
-        self.eligible = self.scanner.is_some() && size <= LIMIT as u64;
+        self.eligible = self.rules.is_some() && size <= LIMIT as u64;
         if self.eligible && size as usize > self.data.capacity() {
             // Amortise growth for folders containing progressively larger files.
             self.data
@@ -141,12 +142,17 @@ impl<'a> Worker<'a> {
         }
     }
     pub fn finish(&mut self) -> Verdict {
-        let Some(scanner) = self.scanner.as_mut() else {
+        let Some(rules) = self.rules else {
             return Verdict::Disabled;
         };
         if !self.eligible {
             return Verdict::Excluded;
         }
+        let scanner = self.scanner.get_or_insert_with(|| {
+            let mut scanner = Scanner::new(rules);
+            scanner.set_timeout(Duration::from_secs(3));
+            scanner
+        });
         match scanner.scan(&self.data) {
             Ok(results) => Verdict::Checked(
                 results

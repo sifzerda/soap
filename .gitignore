@@ -58,3 +58,7 @@ scan-results/
 .DS_Store
 Thumbs.db
 Desktop.ini
+# Soap local data and signing material
+*.p12
+*.db-*
+/scan-results/
