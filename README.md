@@ -2,9 +2,7 @@
 
 This template should help get you started developing with Tauri, React and Typescript in Vite.
 
-
-
-Tech:
+## Tech:
 
 Rust:	Core antivirus engine, filesystem operations and performance
 Tauri:	Native Windows desktop application
@@ -19,10 +17,6 @@ Rayon:	Parallel file processing
 Tokio:	Asynchronous background operations
 Windows API:	Native Windows integration
 SHA-256:	File hashing and known malware identification
-
-
-
-
 
 ## Commands
 
