@@ -6,6 +6,7 @@ mod windows;
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Preferences {
+    executable: Option<String>,
     available: bool,
     minimise: bool,
     close: bool,

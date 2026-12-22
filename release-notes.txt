@@ -1,0 +1,1 @@
+Shield and combined Soap editions now check separate Windows update feeds. Review release notes before installing and retry interrupted checks from Settings.

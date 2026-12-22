@@ -1,6 +1,6 @@
 // src/constants/navigation.ts
 
-import { LayoutDashboard, ScanSearch, ShieldAlert, Archive, History, Settings } from "lucide-react";
+import { LayoutDashboard, ScanSearch, ShieldAlert, ListFilter, Archive, History, Settings } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { Page } from "../types/app";
 
@@ -16,7 +16,7 @@ export const NAVIGATION: NavigationItem[] = [
         id: "dashboard",
         label: "Dashboard",
         icon: LayoutDashboard,
-        description: "Overview of your system security.",
+        description: "Scan activity and shortcuts.",
     },
     {
         id: "scan",
@@ -29,6 +29,12 @@ export const NAVIGATION: NavigationItem[] = [
         label: "Detections",
         icon: ShieldAlert,
         description: "Review signature matches from a selected scan.",
+    },
+    {
+        id: "adware",
+        label: "Adware review",
+        icon: ListFilter,
+        description: "Check desktop apps and browser extensions for unwanted behaviour.",
     },
     {
         id: "quarantine",

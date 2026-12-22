@@ -1,7 +1,7 @@
 use super::models::{HistoryEntry, HistoryPage};
 use crate::error::{AppError, AppResult};
 use rusqlite::{Connection, params};
-use std::{path::PathBuf, sync::Mutex, time::Duration};
+use std::{path::PathBuf, sync::{LazyLock, Mutex}, time::Duration};
 
 #[derive(Default)]
 pub(crate) struct Database(Mutex<Option<Connection>>);
@@ -29,6 +29,8 @@ fn open(path: PathBuf) -> AppResult<Connection> {
     connection.execute_batch(
         "
         PRAGMA foreign_keys = ON;
+        PRAGMA trusted_schema = OFF;
+        PRAGMA secure_delete = ON;
 
         CREATE TABLE IF NOT EXISTS scans (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -89,25 +91,24 @@ const COLUMNS: &str = "SELECT id,kind,started,finished,roots,
     FROM scans";
 const FILTER: &str = " WHERE instr(lower(kind || ' ' || roots), lower(?1)) > 0";
 
+// Construct each query once per process. Keep the unfiltered path free of
+// string concatenation and case conversion inside SQLite.
+static ALL: LazyLock<String> = LazyLock::new(|| page_sql(""));
+static MATCHING: LazyLock<String> = LazyLock::new(|| page_sql(FILTER));
+static COUNT_MATCHING: LazyLock<String> =
+    LazyLock::new(|| format!("SELECT COUNT(*) FROM scans{FILTER}"));
+
+fn page_sql(predicate: &str) -> String {
+    format!("{COLUMNS}{predicate} ORDER BY id DESC LIMIT {PAGE_SIZE} OFFSET ?2")
+}
+
 pub(super) fn page(db: &mut Connection, search: &str, page: u32) -> AppResult<HistoryPage> {
     let tx = db.transaction()?;
     let search = search.trim();
     let offset = i64::from(page) * PAGE_SIZE;
-    // Use separate statements so the common unfiltered case never evaluates the search expression.
-    let (predicate, args): (&str, &[&dyn rusqlite::ToSql]) = if search.is_empty() {
-        ("", &[])
-    } else {
-        (FILTER, &[&search])
-    };
-    let total = tx
-        .prepare_cached(&format!("SELECT COUNT(*) FROM scans{predicate}"))?
-        .query_row(args, |r| r.get(0))?;
-    let entries = if offset >= total {
-        Vec::new()
-    } else {
-        let mut statement = tx.prepare_cached(&format!(
-            "{COLUMNS}{predicate} ORDER BY id DESC LIMIT {PAGE_SIZE} OFFSET ?2"
-        ))?;
+    let entries = {
+        let sql = if search.is_empty() { &ALL } else { &MATCHING };
+        let mut statement = tx.prepare_cached(sql.as_str())?;
         let rows = statement.query_map(params![search, offset], |row| {
             Ok(HistoryEntry {
                 id: row.get(0)?,
@@ -122,6 +123,18 @@ pub(super) fn page(db: &mut Connection, search: &str, page: u32) -> AppResult<Hi
             })
         })?;
         rows.collect::<Result<Vec<_>, _>>()?
+    };
+    // A short page proves the total unless the user paged beyond the end.
+    // Keep fallback counts in the same read snapshot as the entries.
+    let count = entries.len() as i64;
+    let total = if count < PAGE_SIZE && (count != 0 || offset == 0) {
+        offset + count
+    } else if search.is_empty() {
+        tx.prepare_cached("SELECT COUNT(*) FROM scans")?
+            .query_row([], |row| row.get::<_, i64>(0))?
+    } else {
+        tx.prepare_cached(COUNT_MATCHING.as_str())?
+            .query_row([search], |row| row.get::<_, i64>(0))?
     };
     tx.commit()?;
     Ok(HistoryPage { entries, total })

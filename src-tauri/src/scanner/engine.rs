@@ -22,6 +22,7 @@ use tauri::ipc::Channel;
 
 use super::{
     CANCELLED, PAUSED,
+    resources::Controller,
     models::{PerformanceMode, ScanError, ScanProgress},
 };
 
@@ -32,7 +33,7 @@ const PAUSE_INTERVAL: Duration = Duration::from_millis(100);
 /* -------------------- REPARSE POINTS -------------------- */
 
 #[cfg(target_os = "windows")]
-fn is_reparse_point(metadata: &fs::Metadata) -> bool {
+pub(super) fn is_reparse_point(metadata: &fs::Metadata) -> bool {
     use std::os::windows::fs::MetadataExt;
 
     const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
@@ -41,7 +42,7 @@ fn is_reparse_point(metadata: &fs::Metadata) -> bool {
 }
 
 #[cfg(not(target_os = "windows"))]
-fn is_reparse_point(metadata: &fs::Metadata) -> bool {
+pub(super) fn is_reparse_point(metadata: &fs::Metadata) -> bool {
     metadata.file_type().is_symlink()
 }
 
@@ -111,9 +112,12 @@ fn update_statistics(progress: &mut ScanProgress, start: Instant, paused_time: D
 
 fn send_progress(progress: &ScanProgress, channel: &Channel<ScanProgress>) -> Result<(), String> {
     let snapshot = ScanProgress {
+        resources: progress.resources,
         files: progress.files,
         directories: progress.directories,
         skipped: progress.skipped,
+        excluded_files: progress.excluded_files,
+        excluded_folders: progress.excluded_folders,
         errors: progress.errors,
         total_bytes: progress.total_bytes,
         files_per_second: progress.files_per_second,
@@ -123,6 +127,8 @@ fn send_progress(progress: &ScanProgress, channel: &Channel<ScanProgress>) -> Re
         error_details: Vec::new(),
 
         detection: DetectionStats {
+            cache: progress.detection.cache.clone(),
+            archives: progress.detection.archives.snapshot(),
             hashed: progress.detection.hashed,
             bytes_hashed: progress.detection.bytes_hashed,
             oversized: progress.detection.oversized,
@@ -144,6 +150,7 @@ type Completed = (PathBuf, io::Result<HashResult>);
 // Only the coordinator updates counts and emits snapshots. Workers own their
 // read buffers, ClamAV sessions and YARA-X scanners for the entire scan.
 struct Coordinator<'a> {
+    controller: Controller,
     state: &'a AtomicU8,
     enabled: &'a AtomicBool,
     progress: ScanProgress,
@@ -161,13 +168,17 @@ struct Coordinator<'a> {
 
 impl Coordinator<'_> {
     fn running(&mut self) -> bool {
+        let before = self.paused;
         if !check_control(self.state, &mut self.paused) {
             self.progress.cancelled = true;
         }
+        if before != self.paused { self.controller.resumed(); }
         !self.progress.cancelled
     }
 
     fn publish(&mut self) -> Result<(), String> {
+        self.controller.refresh();
+        self.progress.resources = self.controller.stats;
         update_statistics(&mut self.progress, self.start, self.paused);
         send_progress(&self.progress, &self.channel)?;
         self.last_update = Instant::now();
@@ -175,16 +186,25 @@ impl Coordinator<'_> {
     }
 
     fn submit(&mut self, path: PathBuf, size: u64) -> Result<(), String> {
-        self.progress.files += 1;
-        self.progress.total_bytes = self.progress.total_bytes.saturating_add(size);
         let due = self.last_update.elapsed() >= UPDATE_INTERVAL;
         if due || (self.inflight == 0 && size <= self.max_bytes) {
-            self.progress.current_file = path.to_string_lossy().into_owned();
+            path.to_string_lossy().as_ref().clone_into(&mut self.progress.current_file);
         }
         if due {
             self.publish()?;
         }
+        // In adaptive mode limit outstanding work before submitting the next file.
+        // Downshifts drain older work without cancelling or replaying it.
+        if self.controller.adaptive && size <= self.max_bytes {
+            while self.inflight >= self.controller.stats.worker_limit {
+                self.collect_one()?;
+                if !self.running() { return Ok(()); }
+            }
+        }
+        self.progress.files += 1;
+        self.progress.total_bytes = self.progress.total_bytes.saturating_add(size);
         if size > self.max_bytes {
+            self.progress.detection.archives.skipped(&path, "Above the Soap file size limit.");
             self.progress.detection.oversized += 1;
             return Ok(());
         }
@@ -225,6 +245,7 @@ impl Coordinator<'_> {
     fn record(&mut self, path: PathBuf, result: io::Result<HashResult>) {
         match result {
             Ok(HashResult::Completed {
+                archive,
                 hash,
                 bytes,
                 clamav,
@@ -233,6 +254,7 @@ impl Coordinator<'_> {
                 let stats = &mut self.progress.detection;
                 let errors = stats.clamav.errors;
                 let scans = stats.clamav.scanned;
+                stats.archives.observe(&path, archive, &clamav);
                 inspect_file(&path, hash, bytes, clamav, yara, stats);
                 if stats.clamav.errors > errors {
                     self.streak += 1;
@@ -246,9 +268,20 @@ impl Coordinator<'_> {
                     self.streak = 0;
                 }
             }
+            Ok(HashResult::Cached { bytes }) => {
+                let stats = &mut self.progress.detection;
+                stats.hashed += 1;
+                stats.bytes_hashed += bytes;
+                stats.cache.hits += 1;
+                stats.cache.bytes += bytes;
+            }
             Ok(HashResult::Cancelled) => self.progress.cancelled = true,
-            Ok(HashResult::Oversized) => self.progress.detection.oversized += 1,
+            Ok(HashResult::Oversized) => {
+                self.progress.detection.archives.skipped(&path, "Above the Soap file size limit.");
+                self.progress.detection.oversized += 1;
+            }
             Err(error) => {
+                self.progress.detection.archives.skipped(&path, "Could not finish reading the file.");
                 self.progress.detection.hash_errors += 1;
                 record_error(&mut self.progress, &path, error);
             }
@@ -258,6 +291,7 @@ impl Coordinator<'_> {
     fn traverse(
         &mut self,
         mut pending: Vec<PathBuf>,
+        exclusions: &super::exclusions::Exclusions,
         mode: &PerformanceMode,
     ) -> Result<(), String> {
         let mut processed = 0;
@@ -278,6 +312,14 @@ impl Coordinator<'_> {
                 self.progress.skipped += 1;
                 continue;
             }
+            if exclusions.under_folder(&path) || (meta.is_file() && exclusions.file(&path)) {
+                if meta.is_file() {
+                    self.progress.excluded_files += 1;
+                } else {
+                    self.progress.excluded_folders += 1;
+                }
+                continue;
+            }
             if meta.is_file() {
                 self.submit(path, meta.len())?;
                 continue;
@@ -295,7 +337,11 @@ impl Coordinator<'_> {
                     return Ok(());
                 }
                 processed += 1;
-                throttle(mode, processed);
+                if self.controller.adaptive && self.controller.stats.worker_limit == 1 {
+                    throttle(&PerformanceMode::Low, processed);
+                } else {
+                    throttle(mode, processed);
+                }
                 let entry = match entry {
                     Ok(entry) => entry,
                     Err(e) => {
@@ -313,13 +359,18 @@ impl Coordinator<'_> {
                 if is_reparse_point(&meta) {
                     self.progress.skipped += 1;
                 } else if meta.is_file() {
-                    self.submit(entry.path(), meta.len())?;
-                    continue;
+                    let child = entry.path();
+                    if exclusions.file(&child) {
+                        self.progress.excluded_files += 1;
+                    } else {
+                        self.submit(child, meta.len())?;
+                        continue;
+                    }
                 } else if meta.is_dir() {
                     pending.push(entry.path());
                 }
                 if self.last_update.elapsed() >= UPDATE_INTERVAL {
-                    self.progress.current_file = path.to_string_lossy().into_owned();
+                    path.to_string_lossy().as_ref().clone_into(&mut self.progress.current_file);
                     self.publish()?;
                 }
             }
@@ -329,7 +380,8 @@ impl Coordinator<'_> {
 }
 /* -------------------- FILESYSTEM SCANNER -------------------- */
 
-pub fn scan(
+#[allow(clippy::too_many_arguments)]
+pub(super) fn scan(
     targets: Vec<PathBuf>,
     state: &AtomicU8,
     channel: Channel<ScanProgress>,
@@ -337,15 +389,15 @@ pub fn scan(
     max_file_size_mb: u64,
     enable_clamav: bool,
     yara_source: Option<String>,
+    exclusions: &super::exclusions::Exclusions,
+    cache: Option<&crate::detection::cache::Cache>,
 ) -> Result<ScanProgress, String> {
     let start = Instant::now();
     let mut progress = ScanProgress::default();
-    let workers = match performance {
-        _ if matches!(targets.as_slice(), [target] if target.is_file()) => 1,
-        PerformanceMode::Low => 1,
-        PerformanceMode::Balanced => 2,
-        PerformanceMode::High => 4,
-    };
+    let single = matches!(targets.as_slice(), [target] if target.is_file());
+    let controller = Controller::new(&performance, single);
+    let workers = controller.stats.ceiling;
+    progress.resources = controller.stats;
     let max_bytes = max_file_size_mb.clamp(1, 1024) * 1024 * 1024;
     progress.detection.clamav.enabled = enable_clamav;
 
@@ -386,7 +438,7 @@ pub fn scan(
         for _ in 0..workers {
             let completed = completed.clone();
             scope.spawn(move || {
-                let mut buffer = vec![0u8; BUFFER_SIZE];
+                let mut buffer: Option<Vec<u8>> = None;
                 let mut session = None;
                 let mut worker = crate::detection::yara::Worker::new(rules);
                 let running = || {
@@ -404,16 +456,17 @@ pub fn scan(
                     } else {
                         hash_file(
                             &path,
-                            &mut buffer,
+                            buffer.get_or_insert_with(|| vec![0u8; BUFFER_SIZE]),
                             max_bytes,
                             enabled.load(Ordering::Acquire),
                             &mut worker,
                             &mut session,
+                            cache,
                             running,
                         )
                     };
                     let outcome = match outcome {
-                        Ok(HashResult::Completed { bytes, .. }) if bytes != expected => {
+                        Ok(HashResult::Completed { bytes, .. } | HashResult::Cached { bytes }) if bytes != expected => {
                             Err(io::Error::other("File size changed while queued."))
                         }
                         other => other,
@@ -430,6 +483,7 @@ pub fn scan(
 
         drop(completed);
         let mut run = Coordinator {
+            controller,
             state,
             enabled,
             progress,
@@ -445,7 +499,7 @@ pub fn scan(
             streak: 0,
         };
         let work: Result<(), String> = (|| {
-            run.traverse(targets, &performance)?;
+            run.traverse(targets, exclusions, &performance)?;
             while run.inflight > 0 {
                 run.collect_one()?;
             }
@@ -456,6 +510,8 @@ pub fn scan(
         }
         work?;
         run.progress.cancelled |= state.load(Ordering::Acquire) == CANCELLED;
+        run.controller.refresh();
+        run.progress.resources = run.controller.stats;
         update_statistics(&mut run.progress, run.start, run.paused);
         Ok(run.progress)
     })

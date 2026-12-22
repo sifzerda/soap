@@ -118,7 +118,7 @@ pub fn stop() -> Result<(), String> {
     lock().stop().map_err(|e| e.to_string())
 }
 
-fn check_config(text: &str) -> Result<(), String> {
+pub(super) fn check_config(text: &str) -> Result<(), String> {
     let mut addr = Vec::new();
     let mut port = Vec::new();
     let mut foreground = Vec::new();

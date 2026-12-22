@@ -1,3 +1,6 @@
+import PageControls from "../components/ui/PageControls";
+// src/pages/Detection.tsx
+
 import { isScanActive } from "../utils/scanState";
 import { useState } from "react";
 import useScanStore from "../store/useScanStore";
@@ -27,7 +30,7 @@ function CurrentScan() {
     return (
         <div className="px-5 pb-5">
             {status === "cancelled" && <p className="pt-4 text-amber-400">Cancelled scan · partial results</p>}
-            <p className="pt-4 text-sm text-muted">{summary.detection.hashed} hashed · {summary.skipped} skipped · {summary.detection.oversized} oversized · {summary.errors} errors</p>
+            <p className="pt-4 text-sm text-muted">{summary.detection.hashed} hashed · {summary.skipped} skipped · {summary.excludedFiles ?? 0} files and {summary.excludedFolders ?? 0} folders excluded · {summary.detection.oversized} oversized · {summary.errors} errors</p>
             <EngineStatistics detection={summary.detection} />
             <DetectionResults detection={summary.detection} />
         </div>
@@ -60,9 +63,11 @@ export default function Detections() {
             </div>
             {pages > 1 && (
                 <div className="flex items-center justify-between">
-                    <button className={button} disabled={page === 0} onClick={() => { setSelected(null); setPage(page - 1); }}>Newer scans</button>
-                    <span className="text-xs text-muted">Page {page + 1} of {pages}</span>
-                    <button className={button} disabled={page + 1 >= pages} onClick={() => { setSelected(null); setPage(page + 1); }}>Older scans</button>
+                    <PageControls page={page} pages={pages} buttonClass={button}
+                        previous="Newer scans" next="Older scans"
+                        onPage={value => { setSelected(null); setPage(value); }}>
+                        <span className="text-xs text-muted">Page {page + 1} of {pages}</span>
+                    </PageControls>
                 </div>
             )}
             {error && <p role="alert" className="text-amber-400">History unavailable. {error}</p>}

@@ -1,3 +1,5 @@
+pub mod archives;
+pub mod cache;
 pub mod hasher;
 pub mod models;
 pub mod yara;
@@ -35,7 +37,7 @@ pub fn inspect_file(
             stats.clamav.last_error = Some(message);
             None
         }
-        ClamOutcome::Verdict(ClamVerdict::LimitExceeded(message)) => {
+        ClamOutcome::Verdict(ClamVerdict::LimitExceeded(message) | ClamVerdict::Encrypted(message)) => {
             stats.clamav.limited += 1;
             stats.clamav.last_error = Some(message);
             None
@@ -57,7 +59,7 @@ pub fn inspect_file(
     let category = if let Some(sig) = signature {
         sig.category
     } else if let Some(label) = &clam {
-        if label.to_ascii_lowercase().contains("eicar") {
+        if label.as_bytes().windows(5).any(|part| part.eq_ignore_ascii_case(b"eicar")) {
             DetectionCategory::Test
         } else {
             DetectionCategory::Malware
@@ -93,8 +95,12 @@ pub fn inspect_file(
     if let Some(label) = clam {
         append("ClamAV", &label);
     }
-    if !names.is_empty() {
-        append("YARA-X", &names.join(", "));
+    if let Some((first, rest)) = names.split_first() {
+        append("YARA-X", first);
+        for rule in rest {
+            name.push_str(", ");
+            name.push_str(rule);
+        }
     }
     stats.detections.push(Detection {
         category,

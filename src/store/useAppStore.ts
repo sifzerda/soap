@@ -4,7 +4,10 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { Page, ScanType } from "../types/app";
 
+type Group = "General" | "Scanning" | "Detection" | "Spritz" | "About";
 interface AppState {
+    settingsGroup: Group;
+    openSettings: (group: Group) => void;
     activePage: Page;
     sidebarCollapsed: boolean;
     selectedScan: ScanType;
@@ -17,10 +20,12 @@ const useAppStore = create<AppState>()(
     persist(
         (set) => ({
             activePage: "dashboard",
+            settingsGroup: "General",
+            openSettings: settingsGroup => set({activePage:"settings",settingsGroup}),
             sidebarCollapsed: false,
             selectedScan: "quick",
 
-            setActivePage: (activePage) => set({ activePage }),
+            setActivePage: (activePage) => set({ activePage, settingsGroup:"General" }),
 
             toggleSidebar: () => set((state) => ({
                 sidebarCollapsed: !state.sidebarCollapsed,

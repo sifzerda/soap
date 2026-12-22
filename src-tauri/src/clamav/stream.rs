@@ -16,6 +16,7 @@ pub enum ClamVerdict {
     NoMatch,
     Found(String),
     LimitExceeded(String),
+    Encrypted(String),
 }
 
 pub struct ClamStream {
@@ -43,6 +44,12 @@ fn parse_response(response: &str) -> io::Result<ClamVerdict> {
             return Ok(ClamVerdict::LimitExceeded(signature.to_string()));
         }
 
+        if let Some(kind) = signature.strip_prefix("Heuristics.Encrypted.")
+            && ["zip", "rar", "7zip", "7z", "archive"].iter().any(|k| kind.eq_ignore_ascii_case(k))
+        {
+            return Ok(ClamVerdict::Encrypted(signature.to_owned()));
+        }
+
         if !signature.is_empty() {
             return Ok(ClamVerdict::Found(signature.to_string()));
         }
@@ -66,7 +73,7 @@ impl ClamStream {
         socket.set_write_timeout(Some(Duration::from_secs(2)))?;
         socket.write_all(b"zIDSESSION\0")?;
         Ok(Self {
-            stream: BufReader::new(socket),
+            stream: BufReader::with_capacity(1024, socket),
             id: 0,
             sent: 0,
             reply: Vec::with_capacity(256),
@@ -119,11 +126,14 @@ impl ClamStream {
     pub fn finish(&mut self, keep_running: &mut impl FnMut() -> bool) -> io::Result<ClamVerdict> {
         self.stream.get_mut().write_all(&0_u32.to_be_bytes())?;
         self.reply.clear();
-        let start = Instant::now();
+        let mut start = Instant::now();
         loop {
+            let control_start = Instant::now();
             if !keep_running() {
                 return Err(io::Error::new(io::ErrorKind::Interrupted, "Cancelled"));
             }
+            // User pauses should not consume the client-side verdict timeout.
+            start += control_start.elapsed();
             if start.elapsed() >= SCAN_TIMEOUT {
                 return Err(io::Error::new(
                     io::ErrorKind::TimedOut,
@@ -192,6 +202,15 @@ mod tests {
             parse_response("stream: Example.Signature FOUND\0").unwrap(),
             ClamVerdict::Found("Example.Signature".to_string())
         );
+    }
+
+    #[test]
+    fn encrypted_archives_are_not_malware_verdicts() {
+        for suffix in ["Zip", "RAR", "7Zip", "Archive"] {
+            let reply = format!("stream: Heuristics.Encrypted.{suffix} FOUND");
+            assert!(matches!(parse_response(&reply), Ok(ClamVerdict::Encrypted(_))));
+        }
+        assert!(matches!(parse_response("stream: Example.Encrypted.Zip FOUND"), Ok(ClamVerdict::Found(_))));
     }
 
     #[test]
@@ -270,3 +289,7 @@ mod session_tests {
         assert_eq!(error.kind(), io::ErrorKind::Interrupted);
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/suite/stream_memory.rs"]
+mod stream_memory;

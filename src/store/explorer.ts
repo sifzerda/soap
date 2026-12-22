@@ -16,8 +16,9 @@ export function initialiseExplorer() {
     let timer = 0;
     let unsubscribe: (() => void) | undefined;
     const wake = () => {
+        if (!active) return;
         window.clearTimeout(timer);
-        if (active) timer = window.setTimeout(drain, 100);
+        timer = window.setTimeout(drain, 100);
     };
     async function drain() {
         if (!active) return;
@@ -30,12 +31,14 @@ export function initialiseExplorer() {
             pending ??= await invoke<string | null>("take_explorer_request");
             if (!active || !pending) return;
             if (busy()) { wake(); return; }
+            window.dispatchEvent(new Event("soap-show-shield"));
             const path = pending;
             pending = null;
             useAppStore.getState().setActivePage("scan");
             await useScanStore.getState().startScan("custom", { path, explorer: true });
             wake();
         } catch (error) {
+            if (!active) return;
             useAppStore.getState().setActivePage("scan");
             useScanStore.setState({ error: String(error) });
         } finally { reading = false; }

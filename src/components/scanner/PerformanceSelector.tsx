@@ -1,6 +1,6 @@
 // src/components/scanner/PerformanceSelector.tsx
 
-import { Leaf, Gauge, Zap } from "lucide-react";
+import { Leaf, Gauge, Zap, Activity } from "lucide-react";
 import useSettingsStore from "../../store/useSettingsStore";
 import type { PerformanceMode } from "../../types/scanner";
 
@@ -23,6 +23,12 @@ const MODES = [
         description: "4 workers · unthrottled",
         icon: Zap,
     },
+    {
+        id: "adaptive",
+        label: "Adaptive",
+        description: "1–4 workers · automatic",
+        icon: Activity,
+    },
 ] as const;
 
 export default function PerformanceSelector() {
@@ -35,7 +41,7 @@ export default function PerformanceSelector() {
                 Scan performance · applies to the next scan
             </h3>
 
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 {MODES.map(({ id, label, description, icon: Icon }) => {
                     const selected = performance === id;
 
@@ -68,6 +74,9 @@ export default function PerformanceSelector() {
                     );
                 })}
             </div>
+            {performance === "adaptive" && <p className="mt-3 text-xs leading-5 text-muted">
+                Soap checks system CPU and memory during scans. It reduces parallel work under load and increases it gradually when capacity returns.
+            </p>}
         </div>
     );
 }

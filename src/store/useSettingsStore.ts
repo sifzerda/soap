@@ -8,6 +8,8 @@ import type { PerformanceMode } from "../types/scanner";
 /* -------------------- TYPES -------------------- */
 
 interface SettingsState {
+    incremental: boolean;
+    setIncremental: (enabled: boolean) => void;
     performance: PerformanceMode;
     maxFileSizeMb: number;
     enableClamAV: boolean;
@@ -22,6 +24,8 @@ interface SettingsState {
 const useSettingsStore = create<SettingsState>()(
     persist(
         (set) => ({
+            incremental: false,
+            setIncremental: incremental => set({ incremental }),
             performance: "balanced",
             maxFileSizeMb: 100,
             enableClamAV: true,

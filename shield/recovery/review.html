@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Soap Shield Recovery</title>
+<link rel="stylesheet" href="review.css"><script type="module" src="review.mjs"></script></head>
+<body><main><header>SOAP &nbsp; / &nbsp; SHIELD</header>
+<h1>Extension recovery</h1>
+<p>Verify your Chrome profile first. Review requests permission to manage extensions. This tool checks only the ID you select. Chrome may retain that permission. Changes may sync to other devices.</p>
+<label for="input">Plan from Shield</label><textarea id="input" rows="4" maxlength="1024" spellcheck="false"></textarea>
+<button id="check">Review extension</button>
+<section hidden id="details"><h2 id="title"></h2><pre id="summary"></pre>
+<label id="label" for="confirm"></label><input id="confirm" autocomplete="off"><button id="apply" disabled>Confirm</button></section>
+<p role="status" id="result"></p>
+<h2>Local recovery records</h2>
+<p>Records contain identifying information, permission lists and the previous on/off state. They cannot restore an uninstalled extension or its data. Removing this companion deletes the records. For a pending record check chrome://extensions manually.</p>
+<div id="records"></div></main></body></html>

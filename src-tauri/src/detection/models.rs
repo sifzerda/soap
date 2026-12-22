@@ -21,6 +21,8 @@ pub struct Detection {
 #[derive(Debug, Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DetectionStats {
+    pub cache: super::cache::Stats,
+    pub archives: super::archives::Stats,
     pub hashed: u64,
     pub bytes_hashed: u64,
     pub oversized: u64,

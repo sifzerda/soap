@@ -1,0 +1,13 @@
+@import "../src/App.css";
+
+@source "./*.tsx";
+@source "../src/pages/Cleanup.tsx";
+@source "../src/components/ui/Panel.tsx";
+@source "../src/components/ui/Welcome.tsx";
+@source "../src/components/ui/controlStyles.ts";
+@source "../src/components/settings/ExclusionSettings.tsx";
+@source "../src/components/settings/Preferences.tsx";
+
+@media screen {
+    :root { --color-accent: #5eead4; }
+}

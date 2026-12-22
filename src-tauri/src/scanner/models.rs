@@ -12,6 +12,7 @@ pub enum ScanType {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum PerformanceMode {
+    Adaptive,
     Low,
     Balanced,
     High,
@@ -26,8 +27,12 @@ pub enum ScanOrigin {
 }
 
 #[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ScanOptions {
+    #[serde(default)]
+    pub incremental: bool,
+    #[serde(default)]
+    pub exclusions: Vec<super::exclusions::Rule>,
     pub scan_type: ScanType,
     pub origin: ScanOrigin,
     pub custom_path: Option<String>,
@@ -48,9 +53,12 @@ pub struct ScanError {
 #[derive(Debug, Clone, Serialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct ScanProgress {
+    pub resources: super::resources::Resources,
     pub files: u64,
     pub directories: u64,
     pub skipped: u64,
+    pub excluded_files: u64,
+    pub excluded_folders: u64,
     pub errors: u64,
     pub total_bytes: u64,
     pub files_per_second: f64,

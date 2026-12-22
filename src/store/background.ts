@@ -6,6 +6,7 @@ export function initialiseBackground() {
     const subscriptions = [
         listen<string>("soap-page", ({ payload }) => {
             if (active && (payload === "scan" || payload === "settings")) {
+                window.dispatchEvent(new Event("soap-show-shield"));
                 useAppStore.getState().setActivePage(payload);
             }
         }),

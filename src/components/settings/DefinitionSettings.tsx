@@ -1,5 +1,5 @@
 import { isScanActive } from "../../utils/scanState";
-import { schedules, nextCheck } from "../../utils/definitionSchedule";
+import { schedules, nextCheck, definitionDisplay } from "../../utils/definitionSchedule";
 import { useEffect, useState } from "react";
 import { Database, Download, LoaderCircle, RefreshCw } from "lucide-react";
 import Panel from "../ui/Panel";
@@ -18,12 +18,21 @@ export default function DefinitionSettings() {
     const engineBusy = useEngine((s) => !!s.action);
     const busy = !!phase || checking;
     const [now, setNow] = useState(Date.now);
-    useEffect(() => {
-        const timer = window.setInterval(() => setNow(Date.now()), 60000);
-        return () => window.clearInterval(timer);
-    }, []);
     const due = nextCheck(hours, lastCheck, retry);
-    const stale = info?.built && now - info.built > 72 * 3600000;
+    const { stale, dueNow, next } = definitionDisplay(now, info?.built, due);
+    useEffect(() => {
+        const sync = () => setNow(Date.now());
+        sync();
+        window.addEventListener("focus", sync);
+        return () => window.removeEventListener("focus", sync);
+    }, [due, info?.built]);
+
+    useEffect(() => {
+        if (!Number.isFinite(next)) return;
+        const delay = Math.max(0, Math.min(next - Date.now(), 2_147_483_647));
+        const timer = window.setTimeout(() => setNow(Date.now()), delay);
+        return () => window.clearTimeout(timer);
+    }, [next, now]);
     const mismatch = engine?.running && info?.daily && engine.databaseVersion !== String(info.daily);
 
     useEffect(() => { void refresh(); }, [refresh]);
@@ -72,7 +81,7 @@ export default function DefinitionSettings() {
                 </label>
                 <button className="rounded-lg border border-border px-3 py-2 disabled:opacity-50" disabled={!baseline || scanning || busy || engineBusy} onClick={() => void verify()}>Verify local files</button>
             </div>
-            <p className="mb-3 text-xs text-muted">Checks run while Soap is open and idle. {due !== null && (due <= now ? "Due at the next idle check." : (retry ? "Retry after " : "Next check after ") + date(due))}</p>
+            <p className="mb-3 text-xs text-muted">Checks run while Soap is open and idle. {due !== null && (dueNow ? "Due at the next idle check." : (retry ? "Retry after " : "Next check after ") + date(due))}</p>
             <p className="mb-3 text-xs text-muted">Each successful FreshClam check saves a new SHA-256 baseline. Verification detects later changes to the selected files. It cannot establish authenticity.</p>
             <div aria-live="polite" className="space-y-2 text-sm text-amber-400">
                 {integrity && <p className="text-heading">{integrity}</p>}

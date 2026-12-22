@@ -1,5 +1,10 @@
+import PageControls from "../components/ui/PageControls";
+// src/pages/History.tsx
+
 import { useEffect, useState } from "react";
 import { RefreshCw, Search } from "lucide-react";
+import DatabaseTools from "../components/history/DatabaseTools";
+import HistoryTrends from "../components/history/HistoryTrends";
 import Report from "../components/history/Report";
 import { useHistoryPage } from "../hooks/useHistoryPage";
 
@@ -22,11 +27,16 @@ export default function History() {
                     <RefreshCw size={15} className="mr-2 inline" />Refresh
                 </button>
             </div>
+            <DatabaseTools />
             {error && <p role="alert" className="text-red-400">{error}</p>}
             {!error && !data && <p>Loading history…</p>}
             {data && <p className="text-sm text-muted">{data.total ? data.total + " scans · newest first" : "No saved scans match this view."}</p>}
+            {data && <HistoryTrends rows={data.entries} open={id => {
+                setExpanded(id);
+                requestAnimationFrame(() => document.getElementById("scan-" + id)?.scrollIntoView({block:"start"}));
+            }}/>}
             {data?.entries.map((entry) => (
-                <article key={entry.id} className="overflow-hidden rounded-xl border border-border bg-panel">
+                <article id={"scan-" + entry.id} key={entry.id} className="overflow-hidden rounded-xl border border-border bg-panel">
                     <button aria-expanded={expanded === entry.id} className="flex w-full items-center justify-between gap-4 p-5 text-left hover:bg-hover"
                         onClick={() => setExpanded(expanded === entry.id ? null : entry.id)}>
                         <span className="min-w-0 flex-1">
@@ -48,7 +58,9 @@ export default function History() {
                 <div className="flex items-center justify-between">
                     <button className={button} disabled={!page} onClick={() => setPage(page - 1)}>Previous</button>
                     <span>Page {page + 1} of {pages}</span>
-                    <button className={button} disabled={page + 1 >= pages} onClick={() => setPage(page + 1)}>Next</button>
+                    <PageControls page={page} pages={pages} buttonClass={button} onPage={setPage}>
+                        <span>Page {page + 1} of {pages}</span>
+                    </PageControls>
                 </div>
             )}
         </div>

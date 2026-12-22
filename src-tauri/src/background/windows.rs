@@ -77,6 +77,11 @@ pub fn settings(
     };
     let flags = FLAGS.load(Ordering::Acquire);
     Ok(Preferences {
+        executable: if cfg!(debug_assertions) {
+            None
+        } else {
+            std::env::current_exe().ok().and_then(|p| p.into_os_string().into_string().ok())
+        },
         available,
         minimise: flags & MIN != 0,
         close: flags & CLOSE != 0,
@@ -96,7 +101,7 @@ fn busy_message(app: &AppHandle) {
     show(app);
     app.dialog()
         .message("Finish or cancel the scan, or wait for maintenance to finish before quitting.")
-        .title("Soap is busy")
+        .title(if cfg!(feature = "combined") { "Soap is busy" } else { "Soap Shield is busy" })
         .show(|_| {});
 }
 
@@ -146,19 +151,19 @@ pub fn window_event(window: &tauri::Window, event: &WindowEvent) {
 
 pub fn setup(app: &AppHandle) -> tauri::Result<()> {
     let menu = MenuBuilder::new(app)
-        .text("soap-open", "Open Soap")
+        .text("soap-open", if cfg!(feature = "combined") { "Open Soap" } else { "Open Soap Shield" })
         .text("soap-scan", "View scanner")
         .text("soap-settings", "Settings")
         .separator()
         .text("soap-hide", "Hide to tray")
-        .text("soap-quit", "Quit Soap")
+        .text("soap-quit", if cfg!(feature = "combined") { "Quit Soap" } else { "Quit Soap Shield" })
         .build()?;
     let Some(icon) = app.default_window_icon() else {
         return Ok(());
     };
     TrayIconBuilder::with_id(TRAY)
         .icon(icon.clone())
-        .tooltip("Soap")
+        .tooltip(if cfg!(feature = "combined") { "Soap" } else { "Soap Shield" })
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id().as_ref() {

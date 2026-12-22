@@ -106,6 +106,12 @@ export default function ClamAVSettings() {
             </div>
 
             <EngineControls />
+            <details className="my-4 space-y-2 text-sm">
+                <summary className="cursor-pointer font-semibold">Archive inspection · ZIP, RAR and 7z</summary>
+                <p>ClamAV inspects nested content when enabled and configured. RAR support depends on the installed engine. Soap never extracts members into the scanned folder.</p>
+                <p className="text-muted">The optional Soap profile caps recursion at 8, files at 5,000, and scan data at 256 MiB per input. The stream and individual file caps are 100 MiB. Actual limits depend on the running daemon.</p>
+                <p>Encryption and limit alerts indicate incomplete coverage. File actions apply to the whole archive.</p>
+            </details>
             <div className="divide-y divide-border">
                 {information.map(({ label, value, icon: Icon }) => (
                     <div
@@ -137,7 +143,7 @@ export default function ClamAVSettings() {
                 </span>
                 <input type="checkbox" className="size-5 accent-cyan-400" checked={enabled} onChange={(event) => toggle(event.target.checked)} />
             </label>
-            {enabled && manual && !running && !loading && <p className="mt-3 text-sm text-amber-400">Only hash matching will run while ClamAV is unavailable.</p>}
+            {enabled && manual && !running && !loading && <p className="mt-3 text-sm text-amber-400">ClamAV checks are unavailable until you start the engine.</p>}
         </Panel>
     );
 }

@@ -141,3 +141,65 @@ fn interrupted_removal_is_never_reported_as_completed() {
     .unwrap();
     assert_eq!(f.0.removals().unwrap()[0].status, "Unconfirmed");
 }
+
+#[test]
+fn verification_checks_contents_and_restore_destination_without_moving_data() {
+    let f = Fixture::new();
+    f.save().unwrap();
+    let item = f.0.list().unwrap().pop().unwrap();
+    let hash = &item.finding.hash;
+    assert!(f.0.verify(item.id, hash, &f.1).unwrap().is_none());
+    assert!(!f.1.exists());
+    assert!(f.0.verify(item.id, "stale", &f.1).is_err());
+    assert!(f.0.verify(item.id, hash, &f.1.with_extension("other")).is_err());
+    fs::write(&f.1, b"keep").unwrap();
+    assert!(f.0.verify(item.id, hash, &f.1).unwrap().is_some());
+    assert_eq!(fs::read(&f.1).unwrap(), b"keep");
+    fs::write(f.0.data(item.id), b"xyz").unwrap();
+    assert!(f.0.verify(item.id, hash, &f.1).is_err());
+    assert!(f.0.data(item.id).exists());
+}
+
+#[test]
+fn quarantine_records_are_bounded_regular_files() {
+    let fixture = Fixture::new();
+    let path = fixture.0.root.join("record.json");
+    fs::write(&path, b"{}").unwrap();
+    let mut data = Vec::new();
+    read_record(&path, &mut data).unwrap();
+    assert_eq!(data, b"{}");
+    assert!(read_record(&fixture.0.root, &mut data).is_err());
+    File::create(&path).unwrap().set_len(RECORD_LIMIT + 1).unwrap();
+    assert!(read_record(&path, &mut Vec::new()).is_err());
+}
+
+#[cfg(unix)]
+#[test]
+fn linked_quarantine_records_are_rejected() {
+    let fixture = Fixture::new();
+    let path = fixture.0.root.join("linked.json");
+    std::os::unix::fs::symlink(&fixture.1, &path).unwrap();
+    assert!(read_record(&path, &mut Vec::new()).is_err());
+}
+
+#[test]
+fn limit_applies_to_serialized_quarantine_records() {
+    assert!(encode_record(&"x".repeat(RECORD_LIMIT as usize)).is_err());
+}
+
+#[test]
+fn record_buffer_reuse_drops_old_bytes_and_preserves_the_limit() {
+    let fixture = Fixture::new();
+    let path = fixture.0.root.join("record.json");
+    let mut data = Vec::new();
+    fs::write(&path, vec![b'x'; 4096]).unwrap();
+    read_record(&path, &mut data).unwrap();
+    let capacity = data.capacity();
+    fs::write(&path, b"{}").unwrap();
+    read_record(&path, &mut data).unwrap();
+    assert_eq!(data, b"{}");
+    assert_eq!(data.capacity(), capacity);
+    File::create(&path).unwrap().set_len(RECORD_LIMIT + 1).unwrap();
+    assert!(read_record(&path, &mut data).is_err());
+    assert!(data.is_empty());
+}

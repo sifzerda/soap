@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Soap Privacy</title>
+<link rel="stylesheet" href="review.css"><script type="module" src="review.mjs"></script></head>
+<body><main>
+<header>SOAP &nbsp; / &nbsp; SPRITZ</header>
+<h1>Review browser cleanup</h1>
+<p>Check the Chrome profile icon first. This action runs in the current profile. Synced changes may affect other devices. Close relevant sites before clearing data.</p>
+<label for="input">Plan from Spritz</label>
+<textarea id="input" rows="4" autocomplete="off" spellcheck="false" maxlength="40000"></textarea>
+<button id="review">Review plan</button>
+<section hidden id="details">
+<h2>Scope of removal</h2>
+<pre id="summary"></pre>
+<p>Removal cannot be undone. The companion requests the Chrome permission for this action. Chrome may keep that permission until you remove the extension.</p>
+<label for="confirm">Type CLEAR to confirm</label>
+<input id="confirm" autocomplete="off" spellcheck="false">
+<button id="apply" disabled>Clear in this profile</button>
+</section>
+<p role="status" id="result"></p>
+</main></body></html>

@@ -175,3 +175,91 @@ test("scan requests have one origin even for an empty scheduled path", () => {
     assert.equal(scanOrigin({ path: "" }), "scheduled");
     assert.equal(scanOrigin({ path: "C:\\Demo", explorer: true }), "explorer");
 });
+
+import { dashboardState, matchesSetting } from "../src/utils/dashboard.ts";
+
+test("dashboard returns to the active scan and distinguishes pauses", () => {
+    assert.equal(dashboardState("scanning", 2, 0)[1], "View progress");
+    assert.equal(dashboardState("paused", 0, 0)[1], "View controls");
+    assert.equal(dashboardState("idle", 0, 0)[1], "Set up quick scan");
+});
+test("dashboard preserves failure, cancellation and partial results", () => {
+    assert.equal(dashboardState("failed", 0, 0)[0], "Scan failed");
+    assert.equal(dashboardState("cancelled", 1, 1)[0], "Scan cancelled");
+    assert.equal(dashboardState("completed", 0, 1)[0], "Completed with errors");
+    assert.equal(dashboardState("completed", 1, 1)[0], "Findings to review");
+});
+test("settings search requires every term regardless of order and case", () => {
+    assert.ok(matchesSetting("  daily  SCAN ", "Scanning schedule daily"));
+    assert.ok(!matchesSetting("daily yara", "Scanning schedule daily"));
+    assert.ok(matchesSetting("", "General"));
+});
+
+import { filterCandidates, selectedIndices as cleanupIndices } from "../src/utils/cleanup.ts";
+import { downloadBlob } from "../src/utils/download.ts";
+
+test("cleanup filtering leaves original selection order and hidden entries intact", () => {
+    const items = ["Old.log", "Temp.bin", "Later.log"].map(name => ({ name, bytes: 3, ageDays: 9 }));
+    const selection = new Set(["Later.log", "Temp.bin", "obsolete"]);
+    assert.equal(filterCandidates(items, "  "), items);
+    assert.deepEqual(filterCandidates(items, " .LOG "), [items[0], items[2]]);
+    assert.deepEqual(cleanupIndices(items, selection), [1, 2]);
+    assert.deepEqual(cleanupIndices(items, new Set()), []);
+});
+
+test("failed download removes the link and schedules URL cleanup", t => {
+    const link = { click() { throw Error("cancelled"); }, remove: t.mock.fn() };
+    const anchor = t.mock.fn(() => link);
+    globalThis.document = { createElement: anchor, body: { appendChild: t.mock.fn() } };
+    t.after(() => { delete globalThis.document; });
+    const revoke = t.mock.method(URL, "revokeObjectURL", () => {});
+    t.mock.method(URL, "createObjectURL", () => "blob:test");
+    const timer = t.mock.method(globalThis, "setTimeout", () => {});
+    assert.throws(() => downloadBlob(new Blob(), "report.csv"), /cancelled/);
+    assert.equal(link.download, "report.csv");
+    assert.equal(link.remove.mock.callCount(), 1);
+    assert.equal(revoke.mock.callCount(), 0);
+    timer.mock.calls[0].arguments[0]();
+    assert.deepEqual(revoke.mock.calls[0].arguments, ["blob:test"]);
+});
+
+import { componentRenderer } from "./renderComponent.mjs";
+import { shortcuts, sections } from "../src/utils/spritzNavigation.ts";
+
+test("Spritz shares tools with the combined edition and locks navigation while busy", async t => {
+    const render = await componentRenderer(t, "/spritz/Spritz.tsx");
+    const idle = { busy: false, onBusy() {} };
+    const standalone = render(idle);
+    assert.match(standalone, /Manual updates/);
+    assert.match(standalone, /Skip to main content/);
+    assert.match(standalone, /Preview files/);
+    const expected = { Cleanup: "Preview files", Disk: "Disk analyser", Startup: "Startup manager" };
+    assert.deepEqual(shortcuts, Object.keys(expected));
+    for (const initial of shortcuts) {
+        const props = { ...idle, embedded: true, initial, onSettings() {} };
+        const html = render(props);
+        assert.ok(html.includes(expected[initial]));
+        assert.doesNotMatch(html, /Manual updates|Skip to main content/);
+        assert.equal((html.match(/aria-current="page"/g) ?? []).length, 1);
+        const locked = render({ ...props, busy: true });
+        const nav = locked.match(/<nav[^>]*>(.*?)<\/nav>/s)[1];
+        assert.equal((nav.match(/<button[^>]* disabled=""/g) ?? []).length, sections.length);
+        assert.match(locked, /aria-busy="true"/);
+    }
+});
+
+test("shared page controls hide single pages and respect first and last boundaries", async t => {
+    const render = await componentRenderer(t, "/src/components/ui/PageControls.tsx");
+    const props = { page: 0, pages: 3, onPage() {}, buttonClass: "pager" };
+    for (const pages of [0, 1]) assert.equal(render({ ...props, pages }), "");
+    const first = render(props);
+    assert.match(first, /disabled="">Previous/);
+    assert.doesNotMatch(first, /disabled="">Next/);
+    const middle = render({ ...props, page: 1, children: "Page 2" });
+    assert.doesNotMatch(middle, /disabled/);
+    assert.match(middle, /Previous.*Page 2.*Next/);
+    const last = render({ ...props, page: 2, previous: "Newer", next: "Older" });
+    assert.match(last, /disabled="">Older/);
+    assert.doesNotMatch(last, /disabled="">Newer/);
+    assert.equal((last.match(/type="button"/g) ?? []).length, 2);
+});

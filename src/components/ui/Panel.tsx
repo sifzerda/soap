@@ -9,7 +9,7 @@ interface PanelProps {
 
 export default function Panel({ children, className = "" }: PanelProps) {
     return (
-        <section className={`rounded-xl border border-border bg-panel p-6 ${className}`}>
+        <section className={`soap-panel min-w-0 rounded-xl border border-border bg-panel p-6 ${className}`}>
             {children}
         </section>
     );

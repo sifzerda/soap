@@ -1,0 +1,45 @@
+{
+  "permission": [
+    {
+      "identifier": "soap-ui",
+      "description": "Commands used by the local main window.",
+      "commands": {
+        "allow": [
+          "background_settings",
+          "schedule_task",
+          "cancel_scan",
+          "control_engine",
+          "definition_status",
+          "explorer_menu",
+          "get_clamav_status",
+          "history_maintenance",
+          "get_scan_history",
+          "get_scan_report",
+          "inspect_clamav_setup",
+          "list_quarantine",
+          "pause_scan",
+          "prepare_clamav",
+          "quarantine_file",
+          "removal_history",
+          "remove_quarantined",
+          "restore_file",
+          "resume_scan",
+          "reveal_finding",
+          "scan_cache",
+          "send_notice",
+          "soap_update",
+          "set_engine_idle",
+          "start_scan",
+          "take_explorer_request",
+          "update_definitions",
+          "review_network",
+        "review_launches",
+        "review_adware",
+          "validate_yara",
+          "verify_definitions",
+          "verify_quarantined"
+        ]
+      }
+    }
+  ]
+}

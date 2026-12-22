@@ -12,14 +12,14 @@ interface StatCardProps {
 
 export default function StatCard({ icon: Icon, label, value, color = "text-accent" }: StatCardProps) {
     return (
-        <Panel>
+        <Panel className="metric">
             <div className="flex items-center justify-between">
                 <span className="text-sm text-muted">{label}</span>
 
                 <Icon size={20} className={color} />
             </div>
 
-            <p className="mt-4 text-2xl font-semibold">
+            <p className="mt-2 text-xl font-semibold tabular-nums break-all">
                 {value}
             </p>
         </Panel>

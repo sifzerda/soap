@@ -28,6 +28,48 @@ pub struct Vault {
 fn reject(msg: &str) -> io::Error {
     io::Error::other(msg.to_owned())
 }
+const RECORD_LIMIT: u64 = 1024 * 1024;
+
+fn encode_record(value: &impl Serialize) -> io::Result<Vec<u8>> {
+    let data = serde_json::to_vec(value)?;
+    if data.len() as u64 > RECORD_LIMIT {
+        return Err(reject("Quarantine record exceeds 1 MiB."));
+    }
+    Ok(data)
+}
+
+fn read_record(path: &Path, data: &mut Vec<u8>) -> io::Result<()> {
+    data.clear();
+    let check = |meta: fs::Metadata| -> io::Result<()> {
+        if !meta.is_file() || meta.len() > RECORD_LIMIT {
+            return Err(reject("Expected a regular quarantine record up to 1 MiB."));
+        }
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::MetadataExt;
+            if meta.file_attributes() & 0x400 != 0 {
+                return Err(reject("Linked quarantine records are unsupported."));
+            }
+        }
+        Ok(())
+    };
+    check(fs::symlink_metadata(path)?)?;
+    let mut options = File::options();
+    options.read(true);
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        options.custom_flags(0x00200000).share_mode(1);
+    }
+    let file = options.open(path)?;
+    check(file.metadata()?)?;
+    file.take(RECORD_LIMIT + 1).read_to_end(data)?;
+    if data.len() as u64 > RECORD_LIMIT {
+        return Err(reject("Quarantine record exceeds 1 MiB."));
+    }
+    Ok(())
+}
+
 fn safe_dir(path: &Path) -> io::Result<()> {
     for part in path.ancestors() {
         let m = fs::symlink_metadata(part)?;
@@ -77,6 +119,7 @@ impl Vault {
     pub fn list(&self) -> io::Result<Vec<Item>> {
         safe_dir(&self.root)?;
         let mut items = vec![];
+        let mut scratch = Vec::new();
         for entry in fs::read_dir(&self.root)? {
             let p = entry?.path();
             if p.extension().and_then(|s| s.to_str()) != Some("isolated") {
@@ -88,13 +131,18 @@ impl Vault {
                 .to_string_lossy()
                 .parse()
                 .map_err(|_| reject("Invalid quarantine identifier"))?;
-            items.push(self.read(id)?);
+            items.push(self.read_into(id, &mut scratch)?);
         }
         items.sort_by_key(|i| std::cmp::Reverse(i.time));
         Ok(items)
     }
     fn read(&self, id: Uuid) -> io::Result<Item> {
-        let item: Item = serde_json::from_slice(&fs::read(self.meta(id))?)?;
+        self.read_into(id, &mut Vec::new())
+    }
+
+    fn read_into(&self, id: Uuid, scratch: &mut Vec<u8>) -> io::Result<Item> {
+        read_record(&self.meta(id), scratch)?;
+        let item: Item = serde_json::from_slice(scratch)?;
         if item.id != id {
             return Err(reject("Invalid quarantine record"));
         }
@@ -105,18 +153,34 @@ impl Vault {
         self.check(&finding.path)?;
         let id = Uuid::new_v4();
         let item = Item { id, time, finding };
-        let mut record = File::create_new(self.meta(id))?;
+        let metadata_path = self.meta(id);
+        let mut record = File::create_new(&metadata_path)?;
         let result = (|| {
-            record.write_all(&serde_json::to_vec(&item)?)?;
+            record.write_all(&encode_record(&item)?)?;
             record.sync_all()?;
             transfer(&item.finding.path, &self.data(id), &item.finding)
         })();
         drop(record);
         if result.is_err() {
-            let _ = fs::remove_file(self.meta(id));
+            let _ = fs::remove_file(metadata_path);
         }
         result
     }
+    pub fn verify(&self, id: Uuid, hash: &str, original: &Path) -> io::Result<Option<String>> {
+        safe_dir(&self.root)?;
+        let item = self.read(id)?;
+        if item.finding.hash != hash || item.finding.path != original {
+            return Err(reject("Record changed. Refresh Quarantine."));
+        }
+        drop(verified(&self.data(id), &item.finding)?);
+        let destination = self.check(original).and_then(|_| match fs::symlink_metadata(original) {
+            Ok(_) => Err(reject("The original location is occupied.")),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
+            Err(e) => Err(e),
+        });
+        Ok(destination.err().map(|e| e.to_string()))
+    }
+
     pub fn restore(&self, id: Uuid) -> io::Result<()> {
         safe_dir(&self.root)?;
         let item = self.read(id)?;
@@ -241,6 +305,7 @@ impl Vault {
     pub fn removals(&self) -> io::Result<Vec<Removal>> {
         safe_dir(&self.root)?;
         let mut rows = Vec::new();
+        let mut scratch = Vec::new();
         for entry in fs::read_dir(&self.root)? {
             let entry = entry?;
             let path = entry.path();
@@ -253,7 +318,8 @@ impl Vault {
             if !entry.file_type()?.is_file() {
                 continue;
             }
-            let mut row: Removal = serde_json::from_slice(&fs::read(path)?)?;
+            read_record(&path, &mut scratch)?;
+            let mut row: Removal = serde_json::from_slice(&scratch)?;
             row.status = status.into();
             rows.push(row);
         }
@@ -274,12 +340,13 @@ impl Vault {
         let path = self.data(id);
         let file = verified(&path, &item.finding)?;
         let pending = self.root.join(format!("{}.pending", Uuid::new_v4()));
-        let mut record = File::create_new(&pending)?;
-        record.write_all(&serde_json::to_vec(&Removal {
+        let data = encode_record(&Removal {
             item,
             time,
             status: String::new(),
-        })?)?;
+        })?;
+        let mut record = File::create_new(&pending)?;
+        record.write_all(&data)?;
         record.sync_all()?;
         drop(record);
         if let Err(e) = dispose(file, &path) {

@@ -1,5 +1,6 @@
 use crate::error::AppResult;
 pub mod history;
+pub mod recovery;
 pub mod models;
 
 mod store;

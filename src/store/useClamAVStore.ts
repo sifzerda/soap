@@ -1,5 +1,6 @@
 // src/store/useClamAVStore.ts
 
+import { shallow } from "zustand/vanilla/shallow";
 import { create } from "zustand";
 import { invoke } from "@tauri-apps/api/core";
 
@@ -28,10 +29,10 @@ const useClamAVStore = create<ClamAVState>((set, get) => ({
         try {
             const status = await invoke<ClamAVStatus>("get_clamav_status");
 
-            set({
-                status,
+            set(previous => ({
+                status: shallow(previous.status, status) ? previous.status : status,
                 loading: false,
-            });
+            }));
         } catch (error) {
             set({
                 status: null,
