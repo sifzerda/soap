@@ -31,7 +31,10 @@ lerna-debug.log*
 *.db-*
 *.sqlite
 *.sqlite3
-
+*.db-shm
+*.db-wal
+*.db-journal
+ 
 # Antivirus data
 /quarantine/
 samples/

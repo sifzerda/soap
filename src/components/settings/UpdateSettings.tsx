@@ -1,3 +1,5 @@
+// src/components/settings/UpdateSettings.tsx
+
 import { pollWhile } from "../../utils/pollWhile";
 import { useState } from "react";
 import { due, frequency, timestamp } from "../../utils/updateSchedule";
